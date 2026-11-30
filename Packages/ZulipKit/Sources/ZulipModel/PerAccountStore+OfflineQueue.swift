@@ -265,7 +265,7 @@ extension PerAccountStore {
         let localId = UUID().uuidString
         outbox.append(
             OutboxMessage(
-                id: localId, destination: destination, content: content,
+                id: localId, destination: sendableDestination(destination), content: content,
                 timestamp: Int(Date.now.timeIntervalSince1970), state: .sending))
         persistOutbox()
         Task { await performSend(localId: localId) }
@@ -274,6 +274,7 @@ extension PerAccountStore {
     public func retrySend(_ localId: String) {
         guard let index = outbox.firstIndex(where: { $0.id == localId }) else { return }
         outbox[index].state = .sending
+        outbox[index].destination = sendableDestination(outbox[index].destination)
         persistOutbox()
         Task { await performSend(localId: localId) }
     }

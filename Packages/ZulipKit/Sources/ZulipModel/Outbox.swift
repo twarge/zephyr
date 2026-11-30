@@ -65,7 +65,7 @@ public struct OutboxMessage: Identifiable, Sendable, Equatable, Codable {
     }
 
     public let id: String
-    public let destination: SendDestination
+    public internal(set) var destination: SendDestination
     /// Raw Zulip markdown (rendered HTML arrives with the echo event).
     public let content: String
     public let timestamp: Int
