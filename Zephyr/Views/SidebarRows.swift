@@ -607,9 +607,12 @@ struct SidebarTopicRow: View {
                     streamId: streamId, topic: topic.name,
                     policy: visibility == .followed ? .none : .followed)
             }
-            Button("Rename Topic…") {
-                renameText = TopicName.displayName(topic.name)
-                showRename = true
+            // General chat is the only topic a general-chat-only channel has.
+            if store.topicsPolicy(streamId: streamId).allowsNamedTopics {
+                Button("Rename Topic…") {
+                    renameText = TopicName.displayName(topic.name)
+                    showRename = true
+                }
             }
             Button("Move Topic…") {
                 showMove = true

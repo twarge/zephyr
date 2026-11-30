@@ -106,9 +106,8 @@ struct NewConversationSheet: View {
 
     private var destination: SendDestination? {
         if let channel = selectedChannel {
-            let topic = topicText.trimmingCharacters(in: .whitespaces)
-            guard !topic.isEmpty else { return nil }
-            return .topic(streamId: channel.streamId, topic: topic)
+            return store.topicsPolicy(streamId: channel.streamId)
+                .composeDestination(streamId: channel.streamId, typedTopic: topicText)
         }
         guard !selectedUsers.isEmpty else { return nil }
         return .dm(userIds: selectedUsers.map(\.userId))
@@ -185,12 +184,15 @@ struct NewConversationSheet: View {
                 .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 8))
             }
 
-            if let channel = selectedChannel {
+            if let channel = selectedChannel,
+               store.topicsPolicy(streamId: channel.streamId).allowsNamedTopics {
                 // The compose bar's popover-style card. It drops downward
                 // here — that's where this sheet has room (message field +
                 // buttons) — capped so the sheet's bounds never clip it.
                 TopicAutocompleteField(
                     store: store, streamId: channel.streamId, topic: $topicText,
+                    prompt: store.topicsPolicy(streamId: channel.streamId).allowsEmptyTopic
+                        ? "general chat" : "Topic",
                     maxSuggestions: 5)
                     .frame(maxWidth: 280)
                     .zIndex(1)
