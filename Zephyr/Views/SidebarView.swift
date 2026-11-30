@@ -878,10 +878,13 @@ struct SidebarView: View {
             Section(isExpanded: expansion(id)) {
                 ForEach(shown, id: \.0.id) { subscription, topicMatches in
                     let streamId = subscription.streamId
+                    // A general-chat-only channel is its one conversation:
+                    // no topic rows, so nothing to disclose.
+                    let showsTopics = store.showsTopics(streamId: streamId)
                     ChannelRow(
                         store: store, subscription: subscription,
                         isExpanded: openChannels.contains(streamId),
-                        onToggle: isFiltering ? nil : { toggleChannel(streamId) })
+                        onToggle: isFiltering || !showsTopics ? nil : { toggleChannel(streamId) })
                         .tag(Destination.channel(streamId: streamId))
                         .modifier(rowClicks(.channel(streamId: streamId)))
                         .contextMenu {
@@ -941,7 +944,9 @@ struct SidebarView: View {
                                 archiveChannelId = streamId
                             }
                         }
-                    if streamId == filterPickedChannel {
+                    if !showsTopics {
+                        EmptyView()
+                    } else if streamId == filterPickedChannel {
                         topicRows(for: streamId)
                     } else if isFiltering {
                         // Same rail as the unfiltered list; dotted when the

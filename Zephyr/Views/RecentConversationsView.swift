@@ -23,6 +23,8 @@ struct RecentConversationsView: View {
         var streamId: Int?
         var channelName: String
         var title: String
+        /// False for a general-chat-only channel: the channel is the title.
+        var showsTitle = true
         var timestamp: Int?
         var unreadCount: Int
 
@@ -79,6 +81,7 @@ struct RecentConversationsView: View {
             out.append(
                 Row(
                     key: key, streamId: streamId, channelName: channelName, title: title,
+                    showsTitle: streamId.map { store.showsTopics(streamId: $0) } ?? true,
                     timestamp: conversation.timestamp ?? cached.first?.timestamp,
                     unreadCount: unread))
         }
@@ -177,8 +180,10 @@ private struct RecentConversationRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
                         channelLabel
-                        chevron
-                        titleText
+                        if row.showsTitle {
+                            chevron
+                            titleText
+                        }
                         Spacer(minLength: 8)
                         unreadBadge
                     }
@@ -189,8 +194,10 @@ private struct RecentConversationRow: View {
                 HStack(spacing: 8) {
                     channelLabel
                         .frame(width: 160, alignment: .leading)
-                    chevron
-                    titleText
+                    if row.showsTitle {
+                        chevron
+                        titleText
+                    }
                     Spacer(minLength: 8)
                     unreadBadge
                     timeText

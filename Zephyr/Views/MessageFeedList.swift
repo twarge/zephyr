@@ -95,6 +95,7 @@ struct MessageFeedList: View {
         var version: Int?
         var markerId: Int?
         var day: Date?
+        var headerMode: HeaderMode?
         var sections: [FeedSection]?
     }
     @State var sectionsMemo = SectionsMemo()
@@ -264,7 +265,8 @@ struct MessageFeedList: View {
         let memo = sectionsMemo
         let today = Calendar.current.startOfDay(for: .now)
         if let cached = memo.sections, memo.markerId == model.firstUnreadMarkerId,
-           memo.day == today, memo.version == model.messagesVersion
+           memo.day == today, memo.version == model.messagesVersion,
+           memo.headerMode == headerMode
         {
             return cached
         }
@@ -272,6 +274,7 @@ struct MessageFeedList: View {
         memo.version = model.messagesVersion
         memo.markerId = model.firstUnreadMarkerId
         memo.day = today
+        memo.headerMode = headerMode
         memo.sections = built
         return built
     }

@@ -43,11 +43,12 @@ struct ConversationHeaderRow: View {
     private var label: String {
         switch conversationKey {
         case .topic(let streamId, let topic):
-            let display = TopicName.displayName(topic).isEmpty
-                ? "general chat" : TopicName.displayName(topic)
-            guard includeChannel else { return display }
             let channel = store.channels[streamId]?.name
                 ?? store.subscriptions[streamId]?.name ?? "?"
+            guard let display = store.topicLabel(streamId: streamId, topic: topic) else {
+                return channel
+            }
+            guard includeChannel else { return display }
             return "\(channel) › \(display)"
         case .dm:
             return conversationKey.displayTitle(in: store)

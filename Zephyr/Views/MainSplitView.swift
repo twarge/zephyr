@@ -1141,6 +1141,11 @@ struct MainSplitView: View {
                 ChannelFeedView(
                     store: store, streamId: streamId, selection: $selection, scene: scene)
                     .id(streamId)
+            case .channelTopics(let streamId) where !store.showsTopics(streamId: streamId):
+                // No topics to list: the channel is the conversation.
+                ChannelFeedView(
+                    store: store, streamId: streamId, selection: $selection, scene: scene)
+                    .id(streamId)
             case .channelTopics(let streamId):
                 ChannelTopicsView(store: store, streamId: streamId, selection: $selection)
                     .id(streamId)

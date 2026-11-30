@@ -84,3 +84,21 @@ extension PerAccountStore {
         return .topic(streamId: streamId, topic: "")
     }
 }
+
+extension PerAccountStore {
+    /// Whether `streamId`'s conversations are shown by topic. A
+    /// general-chat-only channel has one conversation, and it is shown as
+    /// the channel itself: no topic headers, rows or names.
+    public func showsTopics(streamId: Int) -> Bool {
+        topicsPolicy(streamId: streamId).allowsNamedTopics
+    }
+
+    /// The topic part of a channel conversation's title ("general chat"
+    /// for the empty topic), or nil where the channel hides its topics and
+    /// the channel name alone is the title.
+    public func topicLabel(streamId: Int, topic: String) -> String? {
+        guard showsTopics(streamId: streamId) else { return nil }
+        let display = TopicName.displayName(topic)
+        return display.isEmpty ? "general chat" : display
+    }
+}

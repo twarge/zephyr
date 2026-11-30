@@ -131,4 +131,25 @@ struct StoreTopicsPolicyTests {
         store.retrySend(localId)
         #expect(store.outbox.last?.destination == .topic(streamId: 10, topic: ""))
     }
+
+    @Test func generalChatOnlyChannelHidesItsTopics() throws {
+        let store = try makePolicyStore(channelFields: #""topics_policy": "empty_topic_only","#)
+        #expect(!store.showsTopics(streamId: 10))
+        #expect(store.topicLabel(streamId: 10, topic: "") == nil)
+    }
+
+    @Test func otherChannelsLabelTheirTopics() throws {
+        let store = try makePolicyStore(channelFields: #""topics_policy": "allow_empty_topic","#)
+        #expect(store.showsTopics(streamId: 10))
+        #expect(store.topicLabel(streamId: 10, topic: "") == "general chat")
+        #expect(store.topicLabel(streamId: 10, topic: "✔ lunch") == "lunch")
+    }
+
+    @Test func topicDisplayFollowsAPolicyChange() throws {
+        let store = try makePolicyStore(channelFields: #""topics_policy": "inherit","#)
+        #expect(store.topicLabel(streamId: 10, topic: "") == "general chat")
+        try store.handleEvent(decodeEvent(
+            #"{"id": 1, "type": "stream", "op": "update", "stream_id": 10, "name": "general", "property": "topics_policy", "value": "empty_topic_only"}"#))
+        #expect(store.topicLabel(streamId: 10, topic: "") == nil)
+    }
 }
