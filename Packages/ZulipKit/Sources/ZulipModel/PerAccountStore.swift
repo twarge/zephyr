@@ -58,6 +58,10 @@ public final class PerAccountStore {
     @ObservationIgnored let messageDeleteLimitSeconds: Int?
 
     public internal(set) var realmName: String?
+    /// The raw organization topics settings, kept live by `realm` events;
+    /// `realmTopicsPolicy` resolves them.
+    var realmTopicsPolicySetting: TopicsPolicy?
+    var realmMandatoryTopics: Bool?
     /// The realm's square icon (absolute, or relative to the realm URL).
     public internal(set) var realmIconUrl: String?
     var realmLogoUrl: String?
@@ -245,6 +249,8 @@ public final class PerAccountStore {
         canDeleteOwnMessageGroup = snapshot.realmCanDeleteOwnMessageGroup
         messageDeleteLimitSeconds = snapshot.realmMessageContentDeleteLimitSeconds
         realmName = snapshot.realmName
+        realmTopicsPolicySetting = snapshot.realmTopicsPolicy
+        realmMandatoryTopics = snapshot.realmMandatoryTopics
         realmIconUrl = snapshot.realmIconUrl
         starredMessageIds = Set(snapshot.starredMessages ?? [])
         realmLogoUrl = snapshot.realmLogoUrl

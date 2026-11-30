@@ -1,5 +1,25 @@
 import Foundation
 
+/// Whether a channel takes named topics, the empty "general chat" topic,
+/// or both (`topics_policy`, Zulip 11+: FL 392, `empty_topic_only` FL 404).
+/// The realm-wide default (`realm_topics_policy`) uses the same strings
+/// but only ever `allow_empty_topic` or `disable_empty_topic`.
+public enum TopicsPolicy: String, Sendable, Hashable, Codable {
+    /// Named topics, plus the realm default for the empty topic.
+    case inherit
+    case allowEmptyTopic = "allow_empty_topic"
+    case disableEmptyTopic = "disable_empty_topic"
+    /// A "general chat" channel: the empty topic only.
+    case emptyTopicOnly = "empty_topic_only"
+
+    /// A value from a newer server reads as `inherit`, which defers to
+    /// the realm default rather than failing the whole snapshot.
+    public init(from decoder: any Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = TopicsPolicy(rawValue: raw) ?? .inherit
+    }
+}
+
 /// A channel (API name: stream), as in the register `streams` list and
 /// `stream` events.
 public struct ZulipStream: Decodable, Sendable, Hashable, Identifiable {
@@ -15,6 +35,8 @@ public struct ZulipStream: Decodable, Sendable, Hashable, Identifiable {
     /// (Zulip 11+).
     public var canDeleteAnyMessageGroup: GroupSettingValue?
     public var canDeleteOwnMessageGroup: GroupSettingValue?
+    /// Nil on servers below FL 392.
+    public var topicsPolicy: TopicsPolicy?
 
     public var id: Int { streamId }
 }
@@ -45,6 +67,8 @@ public struct Subscription: Decodable, Sendable, Hashable, Identifiable {
     /// Server-computed average messages per week, for autocomplete
     /// ranking of channels with no locally-known activity.
     public var streamWeeklyTraffic: Int?
+    /// The channel's topics policy, as on `ZulipStream`.
+    public var topicsPolicy: TopicsPolicy?
 
     public var id: Int { streamId }
     public var muted: Bool { isMuted ?? false }
@@ -53,7 +77,7 @@ public struct Subscription: Decodable, Sendable, Hashable, Identifiable {
         streamId: Int, name: String, description: String? = nil, color: String? = nil,
         isMuted: Bool? = nil, pinToTop: Bool? = nil, inviteOnly: Bool? = nil,
         desktopNotifications: Bool? = nil, wildcardMentionsNotify: Bool? = nil,
-        streamWeeklyTraffic: Int? = nil
+        streamWeeklyTraffic: Int? = nil, topicsPolicy: TopicsPolicy? = nil
     ) {
         self.streamId = streamId
         self.name = name
@@ -65,5 +89,6 @@ public struct Subscription: Decodable, Sendable, Hashable, Identifiable {
         self.desktopNotifications = desktopNotifications
         self.wildcardMentionsNotify = wildcardMentionsNotify
         self.streamWeeklyTraffic = streamWeeklyTraffic
+        self.topicsPolicy = topicsPolicy
     }
 }

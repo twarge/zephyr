@@ -303,6 +303,14 @@ extension PerAccountStore {
             case "folder_id":
                 // Null (no int) files the channel back under no folder.
                 channels[e.streamId]?.folderId = e.intValue
+            case "topics_policy":
+                guard let raw = e.stringValue else { break }
+                let policy = TopicsPolicy(rawValue: raw) ?? .inherit
+                channels[e.streamId]?.topicsPolicy = policy
+                if var subscription = subscriptions[e.streamId] {
+                    subscription.topicsPolicy = policy
+                    subscriptions[e.streamId] = subscription
+                }
             case "is_archived":
                 // Archived reads as gone, like a stream delete.
                 if e.boolValue == true {
@@ -312,6 +320,10 @@ extension PerAccountStore {
             default:
                 break
             }
+
+        case .realmUpdate(let e):
+            if let policy = e.topicsPolicy { realmTopicsPolicySetting = policy }
+            if let mandatory = e.mandatoryTopics { realmMandatoryTopics = mandatory }
 
         case .remindersChanged:
             Task { await refreshReminders() }

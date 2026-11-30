@@ -108,6 +108,22 @@ used unconditionally; features above 277 note their FL gate.
 - **Send**: `POST /messages` — `type: "direct"` (`to`: user-id array) or `"channel"`
   (`to`: channel id, `topic`). Local echo: pass `queue_id` + `local_id`; the `message`
   event echoes `local_message_id`. `read_by_sender: true` (FL 236).
+- **Topics policy** (api/get-streams, api/register-queue, help/general-chat-channels):
+  each channel's `topics_policy` (on Stream and Subscription objects, FL 392) is
+  `inherit`, `allow_empty_topic`, `disable_empty_topic`, or `empty_topic_only`
+  (FL 404, a "general chat" channel: the empty topic only, named topics refused with
+  BAD_REQUEST). `inherit` takes the organization default `realm_topics_policy`
+  (register, fetched with `realm`), which is only ever `allow_empty_topic` or
+  `disable_empty_topic`. Below FL 392 there is only the boolean
+  `realm_mandatory_topics` (true = topics required); with neither, Zephyr requires a
+  topic. Changes arrive as `stream`/`update` with `property: "topics_policy"` (the
+  channel; subscriptions aren't sent their own event) and `realm`/`update_dict` with
+  `data.topics_policy` (or the legacy `realm`/`update` form, also for
+  `mandatory_topics`). An unknown value reads as `inherit`. Compose follows the
+  resolved policy: general-chat-only channels have no topic field and send `topic: ""`
+  whatever a draft, reply or feed would have filled in; where the empty topic is
+  allowed, an empty field sends to general chat; otherwise a topic is required. Rename,
+  resolve and named-topic moves aren't offered into general-chat-only channels.
 - **Edit/move**: `PATCH /messages/{id}` — `content`, or `topic`/`stream_id` +
   `propagate_mode` (`change_one|change_later|change_all`); `prev_content_sha256` for
   optimistic concurrency. **Delete**: `DELETE /messages/{id}`. Both are permission-gated
@@ -163,6 +179,8 @@ used unconditionally; features above 277 note their FL gate.
 | 277 | 9.0 | **our floor** — modern narrow/type names all predate this |
 | 300 | 9.0? | `message_ids[]` on GET /messages |
 | 334 | 10.0 | `empty_topic_name` capability; empty-string topics |
+| 392 | 11.0 | channel `topics_policy`, `realm_topics_policy` (replaces `realm_mandatory_topics`) |
+| 404 | 11.0 | `empty_topic_only` topics policy ("general chat" channels) |
 | 445 | 12.0 | `anchor_date` fetching |
 | 481 | 12.0 | `idle_queue_timeout` on /register |
 | 483 | 12.0 | E2EE push registration (mobile-only; not used) |
