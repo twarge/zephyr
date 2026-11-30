@@ -18,11 +18,16 @@ public enum Fixtures {
         featureLevel: Int = 400,
         unreadMsgs: String = emptyUnreadsJSON,
         recentPrivateConversations: String = "[]",
-        userSettings: String? = nil
+        userSettings: String? = nil,
+        realmFields: String = "",
+        channelFields: String = ""
     ) -> String {
+        // `realmFields` are extra top-level members and `channelFields`
+        // extra #general stream/subscription members, each written as
+        // `"key": value,` pairs.
         let userSettingsField = userSettings.map { "\"user_settings\": \($0)," } ?? ""
         return """
-        {"result": "success", "msg": "", \(userSettingsField)
+        {"result": "success", "msg": "", \(userSettingsField) \(realmFields)
          "recent_private_conversations": \(recentPrivateConversations),
          "queue_id": "\(queueId)", "last_event_id": \(lastEventId),
          "zulip_version": "12.0", "zulip_feature_level": \(featureLevel),
@@ -33,10 +38,10 @@ public enum Fixtures {
             {"user_id": 2, "email": "other@example.com", "full_name": "Other", "is_bot": false, "is_active": true}
          ],
          "streams": [
-            {"stream_id": 10, "name": "general", "description": "", "invite_only": false}
+            {\(channelFields) "stream_id": 10, "name": "general", "description": "", "invite_only": false}
          ],
          "subscriptions": [
-            {"stream_id": 10, "name": "general", "description": "", "color": "#c2c2c2", "is_muted": false}
+            {\(channelFields) "stream_id": 10, "name": "general", "description": "", "color": "#c2c2c2", "is_muted": false}
          ],
          "unread_msgs": \(unreadMsgs)}
         """

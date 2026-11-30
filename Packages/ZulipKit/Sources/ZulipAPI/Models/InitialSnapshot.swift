@@ -58,6 +58,10 @@ public struct InitialSnapshot: Decodable, Sendable {
     /// How long after sending one's own message stays deletable; null is
     /// no limit.
     public var realmMessageContentDeleteLimitSeconds: Int?
+    /// The organization's default for channels whose policy is `inherit`
+    /// (FL 392+); older servers send only `realm_mandatory_topics`.
+    public var realmTopicsPolicy: TopicsPolicy?
+    public var realmMandatoryTopics: Bool?
 }
 
 /// The `user_settings` register object; only the settings the app reads

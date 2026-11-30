@@ -84,8 +84,8 @@ struct DraftRow: View {
         if case .topic(let streamId, let topic) = conversationKey {
             let channel = store.channels[streamId]?.name
                 ?? store.subscriptions[streamId]?.name ?? "?"
-            let display = TopicName.displayName(topic)
-            return "#\(channel) › \(display.isEmpty ? "general chat" : display)"
+            return store.topicLabel(streamId: streamId, topic: topic)
+                .map { "#\(channel) › \($0)" } ?? "#\(channel)"
         }
         return conversationKey.displayTitle(in: store)
     }
@@ -607,9 +607,12 @@ struct SidebarTopicRow: View {
                     streamId: streamId, topic: topic.name,
                     policy: visibility == .followed ? .none : .followed)
             }
-            Button("Rename Topic…") {
-                renameText = TopicName.displayName(topic.name)
-                showRename = true
+            // General chat is the only topic a general-chat-only channel has.
+            if store.topicsPolicy(streamId: streamId).allowsNamedTopics {
+                Button("Rename Topic…") {
+                    renameText = TopicName.displayName(topic.name)
+                    showRename = true
+                }
             }
             Button("Move Topic…") {
                 showMove = true

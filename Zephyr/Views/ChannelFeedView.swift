@@ -41,7 +41,8 @@ struct ChannelFeedView: View {
             if let model, model.didInitialFetch {
                 MessageFeedList(
                     store: store, model: model, cache: cache,
-                    headerMode: .topicOnly,
+                    // A general-chat-only channel is one conversation.
+                    headerMode: store.showsTopics(streamId: streamId) ? .topicOnly : .hidden,
                     onHeaderTap: { key in
                         selection = .conversation(key)
                     },

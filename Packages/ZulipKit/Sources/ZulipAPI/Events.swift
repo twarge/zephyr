@@ -48,6 +48,9 @@ public struct Event: Sendable {
         case realmEmojiAdd(emojiId: String, emoji: RealmEmojiItem)
         /// realm_emoji/update_one (FL 491+): changed properties of one emoji.
         case realmEmojiUpdateOne(emojiId: String, deactivated: Bool?)
+        /// realm/update or realm/update_dict: organization settings
+        /// changed (only the ones the client reads are decoded).
+        case realmUpdate(RealmUpdateEvent)
         case channelFolderAdd(ChannelFolderAddEvent)
         case channelFolderUpdate(ChannelFolderUpdateEvent)
         /// New display order: folder ids, first to last.
@@ -146,6 +149,46 @@ public struct SubscriptionUpdateEvent: Decodable, Sendable {
         boolValue = try? container.decode(Bool.self, forKey: .value)
         stringValue = try? container.decode(String.self, forKey: .value)
         intValue = boolValue == nil ? try? container.decode(Int.self, forKey: .value) : nil
+    }
+}
+
+/// An organization settings change, from either wire shape: the legacy
+/// `realm/update` (`property` + `value`) or `realm/update_dict` (a `data`
+/// object of changed settings). Fields are nil when the event doesn't
+/// carry them.
+public struct RealmUpdateEvent: Decodable, Sendable, Equatable {
+    public var topicsPolicy: TopicsPolicy?
+    /// Deprecated at FL 392 in favor of `topicsPolicy`.
+    public var mandatoryTopics: Bool?
+
+    private enum CodingKeys: String, CodingKey { case op, property, value, data }
+    private struct Settings: Decodable {
+        var topicsPolicy: TopicsPolicy?
+        var mandatoryTopics: Bool?
+    }
+
+    public init(topicsPolicy: TopicsPolicy? = nil, mandatoryTopics: Bool? = nil) {
+        self.topicsPolicy = topicsPolicy
+        self.mandatoryTopics = mandatoryTopics
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if container.contains(.data) {
+            // Other settings in `data` have other types: decode leniently.
+            let settings = try? container.decode(Settings.self, forKey: .data)
+            topicsPolicy = settings?.topicsPolicy
+            mandatoryTopics = settings?.mandatoryTopics
+            return
+        }
+        switch try container.decodeIfPresent(String.self, forKey: .property) {
+        case "topics_policy":
+            topicsPolicy = try container.decode(TopicsPolicy.self, forKey: .value)
+        case "mandatory_topics":
+            mandatoryTopics = try container.decode(Bool.self, forKey: .value)
+        default:
+            break
+        }
     }
 }
 
@@ -375,6 +418,8 @@ extension Event: Decodable {
             let envelope = try RealmEmojiUpdateOneEnvelope(from: decoder)
             kind = .realmEmojiUpdateOne(
                 emojiId: envelope.emojiId, deactivated: envelope.data.deactivated)
+        case ("realm", "update"), ("realm", "update_dict"):
+            kind = .realmUpdate(try RealmUpdateEvent(from: decoder))
         case ("channel_folder", "add"):
             kind = .channelFolderAdd(try ChannelFolderAddEvent(from: decoder))
         case ("channel_folder", "update"):

@@ -43,11 +43,12 @@ struct ConversationHeaderRow: View {
     private var label: String {
         switch conversationKey {
         case .topic(let streamId, let topic):
-            let display = TopicName.displayName(topic).isEmpty
-                ? "general chat" : TopicName.displayName(topic)
-            guard includeChannel else { return display }
             let channel = store.channels[streamId]?.name
                 ?? store.subscriptions[streamId]?.name ?? "?"
+            guard let display = store.topicLabel(streamId: streamId, topic: topic) else {
+                return channel
+            }
+            guard includeChannel else { return display }
             return "\(channel) › \(display)"
         case .dm:
             return conversationKey.displayTitle(in: store)
@@ -140,15 +141,19 @@ struct ConversationHeaderRow: View {
                 streamId: streamId, topic: topic,
                 policy: visibility == .followed ? .none : .followed)
         }
-        Button(
-            isResolved ? "Unresolve Topic" : "Resolve Topic",
-            systemImage: isResolved ? "checkmark.circle.badge.xmark" : "checkmark.circle"
-        ) {
-            store.setTopicResolved(streamId: streamId, topic: topic, resolved: !isResolved)
-        }
-        Button("Rename Topic…") {
-            renameText = TopicName.displayName(topic)
-            showRename = true
+        // Resolving and renaming both make a named topic, and general chat
+        // is the only topic a general-chat-only channel has.
+        if store.topicsPolicy(streamId: streamId).allowsNamedTopics {
+            Button(
+                isResolved ? "Unresolve Topic" : "Resolve Topic",
+                systemImage: isResolved ? "checkmark.circle.badge.xmark" : "checkmark.circle"
+            ) {
+                store.setTopicResolved(streamId: streamId, topic: topic, resolved: !isResolved)
+            }
+            Button("Rename Topic…") {
+                renameText = TopicName.displayName(topic)
+                showRename = true
+            }
         }
         Divider()
         Button("Mark Topic as Read") {

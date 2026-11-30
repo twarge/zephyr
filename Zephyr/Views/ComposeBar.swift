@@ -319,17 +319,26 @@ struct ComposeBar: View {
         case .fixed(let destination, _):
             return destination
         case .channel(let streamId):
-            let topic = topicText.trimmingCharacters(in: .whitespaces)
-            guard !topic.isEmpty else { return nil }
-            return .topic(streamId: streamId, topic: topic)
+            return store.topicsPolicy(streamId: streamId)
+                .composeDestination(streamId: streamId, typedTopic: topicText)
         }
+    }
+
+    /// Channel mode: whether the channel takes named topics at all — a
+    /// general-chat-only channel has no topic field.
+    private var showsTopicField: Bool {
+        guard case .channel(let streamId) = mode else { return false }
+        return store.topicsPolicy(streamId: streamId).allowsNamedTopics
     }
 
     private var placeholder: String {
         switch mode {
         case .fixed(_, let placeholder):
             return "Message \(placeholder)"
-        case .channel:
+        case .channel(let streamId):
+            if destination == .topic(streamId: streamId, topic: "") {
+                return "Message #\(store.channelName(streamId))"
+            }
             return "Message this topic"
         }
     }
@@ -410,9 +419,12 @@ struct ComposeBar: View {
                 plusMenu
                 #endif
                 VStack(alignment: .leading, spacing: 6) {
-                    if case .channel(let streamId) = mode {
+                    if case .channel(let streamId) = mode, showsTopicField {
                         TopicAutocompleteField(
                             store: store, streamId: streamId, topic: $topicText,
+                            // An empty field sends to general chat here.
+                            prompt: store.topicsPolicy(streamId: streamId).allowsEmptyTopic
+                                ? "general chat" : "Topic",
                             plainStyle: true, dropUp: true,
                             onCommit: { messageFocused = true },
                             onFocusChange: { focused in
@@ -487,8 +499,11 @@ struct ComposeBar: View {
             // message's topic.
             let focus = $messageFocused
             var setTopic: ((String) -> Void)?
-            if case .channel = mode {
+            if case .channel(let streamId) = mode {
+                let store = store
                 setTopic = { topic in
+                    // A general-chat-only channel has no topic to steer.
+                    guard store.topicsPolicy(streamId: streamId).allowsNamedTopics else { return }
                     topicText = topic
                     topicPrefill = topic
                     topicPinnedByReply = true
@@ -1057,13 +1072,14 @@ struct ComposeBar: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
-        case .topicLink(_, let channel, let topic):
+        case .topicLink(let streamId, let channel, let topic):
             HStack(spacing: 6) {
                 // Apart from the channel rows they now share a card with.
                 Image(systemName: "text.bubble")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Text("\(channel) › \(TopicName.displayName(topic))")
+                Text(store.topicLabel(streamId: streamId, topic: topic)
+                    .map { "\(channel) › \($0)" } ?? channel)
                     .font(.callout)
                     .lineLimit(1)
             }
@@ -1437,7 +1453,7 @@ struct ComposeBar: View {
     /// the bottom of the feed — only while the draft is empty and the
     /// topic is neither the user's own nor a reply's.
     private func syncTopicPrefill() {
-        guard case .channel = mode, text.isEmpty, !topicPinnedByReply else { return }
+        guard showsTopicField, text.isEmpty, !topicPinnedByReply else { return }
         guard let last = keys.activeFeed?.messages.last else { return }
         if topicText.isEmpty || topicText == topicPrefill {
             topicText = last.subject
@@ -1465,7 +1481,8 @@ struct ComposeBar: View {
                 drafts.setDraft(text, for: destination, account: account)
             }
         case .channel(let streamId):
-            let draft = DraftStore.ChannelDraft(topic: topicText, text: text)
+            let draft = DraftStore.ChannelDraft(
+                topic: showsTopicField ? topicText : "", text: text)
             drafts.scheduleSave(owner: uploadOwnerId) {
                 drafts.setChannelDraft(draft, streamId: streamId, account: account)
             }
