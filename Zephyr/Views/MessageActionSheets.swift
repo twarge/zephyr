@@ -344,11 +344,6 @@ struct TopicLinksSheet: View {
         store.channels[streamId]?.name ?? store.subscriptions[streamId]?.name ?? "?"
     }
 
-    private var topicName: String {
-        let display = TopicName.displayName(topic)
-        return display.isEmpty ? "general chat" : display
-    }
-
     var body: some View {
         #if os(macOS)
         VStack(alignment: .leading, spacing: 12) {
@@ -384,7 +379,8 @@ struct TopicLinksSheet: View {
         VStack(alignment: .leading, spacing: 2) {
             Text("Links")
                 .font(.headline)
-            Text("#\(channelName) › \(topicName)")
+            Text(store.topicLabel(streamId: streamId, topic: topic)
+                .map { "#\(channelName) › \($0)" } ?? "#\(channelName)")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -496,6 +492,9 @@ private struct TopicLinkRow: View {
     /// channel › topic as one run of text, so a long name wraps onto a
     /// second line at phone widths instead of truncating either part away.
     private var label: Text {
+        guard store.showsTopics(streamId: row.streamId) else {
+            return Text(channelName).fontWeight(.medium)
+        }
         let display = TopicName.displayName(topic)
         let chevron = Text(Image(systemName: "chevron.right"))
             .font(.caption2)

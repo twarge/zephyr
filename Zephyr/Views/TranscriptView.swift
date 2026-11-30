@@ -17,8 +17,10 @@ private struct ChannelTitleMenu: ViewModifier {
                 Button("All Messages in #\(store.channelName(streamId))", systemImage: "number") {
                     selection = .channel(streamId: streamId)
                 }
-                Button("Topics in #\(store.channelName(streamId))", systemImage: "list.bullet") {
-                    selection = .channelTopics(streamId: streamId)
+                if store.showsTopics(streamId: streamId) {
+                    Button("Topics in #\(store.channelName(streamId))", systemImage: "list.bullet") {
+                        selection = .channelTopics(streamId: streamId)
+                    }
                 }
             }
         } else {
@@ -70,8 +72,9 @@ struct TranscriptView: View {
     /// their participant title.
     private var windowTitle: String {
         if case .topic(let streamId, let topic) = conversation {
-            let display = TopicName.displayName(topic)
-            let name = display.isEmpty ? "general chat" : display
+            guard let name = store.topicLabel(streamId: streamId, topic: topic) else {
+                return store.channelName(streamId)
+            }
             let resolved = TopicName.isResolved(topic) ? "✓ " : ""
             return "\(store.channelName(streamId)) › \(resolved)\(name)"
         }

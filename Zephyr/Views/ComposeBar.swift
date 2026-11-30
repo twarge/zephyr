@@ -1072,13 +1072,14 @@ struct ComposeBar: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
-        case .topicLink(_, let channel, let topic):
+        case .topicLink(let streamId, let channel, let topic):
             HStack(spacing: 6) {
                 // Apart from the channel rows they now share a card with.
                 Image(systemName: "text.bubble")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Text("\(channel) › \(TopicName.displayName(topic))")
+                Text(store.topicLabel(streamId: streamId, topic: topic)
+                    .map { "\(channel) › \($0)" } ?? channel)
                     .font(.callout)
                     .lineLimit(1)
             }

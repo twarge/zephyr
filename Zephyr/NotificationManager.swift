@@ -112,7 +112,8 @@ final class NotificationManager: NSObject {
         case .topic(let streamId, let topic):
             let channel = store.channels[streamId]?.name ?? "channel"
             content.title = message.senderFullName
-            content.subtitle = "#\(channel) › \(TopicName.displayName(topic))"
+            content.subtitle = store.topicLabel(streamId: streamId, topic: topic)
+                .map { "#\(channel) › \($0)" } ?? "#\(channel)"
         case .dm:
             content.title = message.senderFullName
             if (key.dmParticipantIds?.count ?? 0) > 1 {

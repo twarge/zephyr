@@ -194,7 +194,12 @@ private struct SummaryTopicRow: View {
                 indicator.frame(width: 12, height: 20)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("\(Text("# \(channelName) › ").foregroundStyle(.secondary))\(Text(TopicName.displayName(activity.topic)).bold())")
+                        if let label = store.topicLabel(
+                            streamId: activity.id.streamId, topic: activity.topic) {
+                            Text("\(Text("# \(channelName) › ").foregroundStyle(.secondary))\(Text(label).bold())")
+                        } else {
+                            Text("# \(channelName)").bold()
+                        }
                         Spacer(minLength: 0)
                         Text(Date(timeIntervalSince1970: TimeInterval(activity.timestamp)), style: .relative)
                             .font(.caption).foregroundStyle(.secondary)

@@ -123,7 +123,9 @@ used unconditionally; features above 277 note their FL gate.
   resolved policy: general-chat-only channels have no topic field and send `topic: ""`
   whatever a draft, reply or feed would have filled in; where the empty topic is
   allowed, an empty field sends to general chat; otherwise a topic is required. Rename,
-  resolve and named-topic moves aren't offered into general-chat-only channels.
+  resolve and named-topic moves aren't offered into general-chat-only channels, and
+  such a channel displays as a plain channel: no topic headers, sidebar topic rows or
+  "› general chat" in titles.
 - **Edit/move**: `PATCH /messages/{id}` — `content`, or `topic`/`stream_id` +
   `propagate_mode` (`change_one|change_later|change_all`); `prev_content_sha256` for
   optimistic concurrency. **Delete**: `DELETE /messages/{id}`. Both are permission-gated

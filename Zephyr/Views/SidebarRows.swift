@@ -84,8 +84,8 @@ struct DraftRow: View {
         if case .topic(let streamId, let topic) = conversationKey {
             let channel = store.channels[streamId]?.name
                 ?? store.subscriptions[streamId]?.name ?? "?"
-            let display = TopicName.displayName(topic)
-            return "#\(channel) › \(display.isEmpty ? "general chat" : display)"
+            return store.topicLabel(streamId: streamId, topic: topic)
+                .map { "#\(channel) › \($0)" } ?? "#\(channel)"
         }
         return conversationKey.displayTitle(in: store)
     }
