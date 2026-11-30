@@ -66,15 +66,26 @@ struct MoveTopicSheet: View {
         }
     }
 
+    private var destinationPolicy: EffectiveTopicsPolicy {
+        store.topicsPolicy(streamId: streamId)
+    }
+
+    /// The topic the move lands in: general chat when the destination
+    /// channel has no named topics, whatever the field says.
+    private var targetTopic: String {
+        destinationPolicy.allowsNamedTopics ? topic.trimmingCharacters(in: .whitespaces) : ""
+    }
+
     private var canMove: Bool {
-        let trimmed = topic.trimmingCharacters(in: .whitespaces)
+        let target = targetTopic
+        if target.isEmpty && !destinationPolicy.allowsEmptyTopic { return false }
         switch subject {
         case .message:
-            return !trimmed.isEmpty
+            return true
         case .topic(_, let name, _):
-            // A channel change alone is a valid move (the empty name is
-            // "general chat"); otherwise the name must actually change.
-            return streamId != sourceStreamId || (!trimmed.isEmpty && trimmed != name)
+            // A channel change alone is a valid move; otherwise the name
+            // must actually change.
+            return streamId != sourceStreamId || target != name
         }
     }
 
@@ -102,9 +113,17 @@ struct MoveTopicSheet: View {
             // The compose bar's popover behavior: the field sits low and
             // the measured card floats up over the picker, so the sheet's
             // bounds never clip the suggestions.
-            TopicAutocompleteField(
-                store: store, streamId: streamId, topic: $topic, dropUp: true)
-                .zIndex(1)
+            if destinationPolicy.allowsNamedTopics {
+                TopicAutocompleteField(
+                    store: store, streamId: streamId, topic: $topic,
+                    prompt: destinationPolicy.allowsEmptyTopic ? "general chat" : "Topic",
+                    dropUp: true)
+                    .zIndex(1)
+            } else {
+                Text("#\(store.channelName(streamId)) has general chat only.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
             if case .topic = subject {
                 Text("Every message in the topic moves; moving to an existing topic merges them.")
                     .font(.caption)
@@ -127,7 +146,7 @@ struct MoveTopicSheet: View {
     }
 
     private func move() {
-        let trimmed = topic.trimmingCharacters(in: .whitespaces)
+        let trimmed = targetTopic
         let destination = streamId == sourceStreamId ? nil : streamId
         switch subject {
         case .message(let message):
