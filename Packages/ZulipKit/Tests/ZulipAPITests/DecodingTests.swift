@@ -82,6 +82,76 @@ struct EventDecodingTests {
         #expect(e.flags == ["mentioned"])
     }
 
+    @Test func userGroupEvents() throws {
+        let events = try decodeEvents(
+            Fixtures.eventsJSON([
+                #"""
+                {"id": 1, "type": "user_group", "op": "add", "group": {
+                    "id": 2, "name": "backend", "description": "Backend team",
+                    "members": [12], "direct_subgroup_ids": [5], "is_system_group": false,
+                    "creator_id": 9, "date_created": 1717484476, "deactivated": false,
+                    "can_mention_group": 11, "can_manage_group": 16}}
+                """#,
+                #"""
+                {"id": 2, "type": "user_group", "op": "update", "group_id": 2,
+                 "data": {"name": "server", "deactivated": true,
+                          "can_mention_group": {"direct_members": [4], "direct_subgroups": [7]}}}
+                """#,
+                #"{"id": 3, "type": "user_group", "op": "add_members", "group_id": 2, "user_ids": [10]}"#,
+                #"{"id": 4, "type": "user_group", "op": "remove_members", "group_id": 2, "user_ids": [10]}"#,
+                #"{"id": 5, "type": "user_group", "op": "add_subgroups", "group_id": 2, "direct_subgroup_ids": [6]}"#,
+                #"{"id": 6, "type": "user_group", "op": "remove_subgroups", "group_id": 2, "direct_subgroup_ids": [6]}"#,
+                #"{"id": 7, "type": "user_group", "op": "remove", "group_id": 2}"#,
+            ]))
+        guard case .userGroupAdd(let group) = events[0].kind else {
+            Issue.record("expected user_group/add")
+            return
+        }
+        #expect(group == UserGroup(
+            id: 2, name: "backend", description: "Backend team", members: [12],
+            directSubgroupIds: [5], isSystemGroup: false, deactivated: false,
+            canMentionGroup: .group(11)))
+        guard case .userGroupUpdate(let update) = events[1].kind else {
+            Issue.record("expected user_group/update")
+            return
+        }
+        #expect(update.groupId == 2)
+        #expect(update.name == "server")
+        #expect(update.description == nil)
+        #expect(update.deactivated == true)
+        #expect(update.canMentionGroup == .anonymous(members: [4], subgroups: [7]))
+        guard case .userGroupAddMembers(2, [10]) = events[2].kind,
+              case .userGroupRemoveMembers(2, [10]) = events[3].kind,
+              case .userGroupAddSubgroups(2, [6]) = events[4].kind,
+              case .userGroupRemoveSubgroups(2, [6]) = events[5].kind,
+              case .userGroupRemove(2) = events[6].kind else {
+            Issue.record("expected the member, subgroup and remove events")
+            return
+        }
+    }
+
+    @Test func userGroupDecodesLeniently() throws {
+        // Only the id is required; servers before Zulip 8/10 lack the
+        // mention permission and the deactivated marker.
+        let group = try ZulipJSON.decoder.decode(UserGroup.self, from: Data(#"{"id": 4}"#.utf8))
+        #expect(group == UserGroup(id: 4))
+        #expect(group.name.isEmpty)
+    }
+
+    @Test func mentionFlags() throws {
+        func message(_ flags: [String]?) throws -> Message {
+            try ZulipJSON.decoder.decode(
+                Message.self, from: Data(Fixtures.channelMessageJSON(id: 1, flags: flags).utf8))
+        }
+        #expect(try !message(nil).isMentioned)
+        #expect(try !message(["read", "starred"]).isMentioned)
+        #expect(try message(["mentioned"]).isMentioned)
+        // The legacy flag and its Zulip 8 (FL 224) successors.
+        #expect(try message(["read", "wildcard_mentioned"]).isMentioned)
+        #expect(try message(["stream_wildcard_mentioned"]).isMentioned)
+        #expect(try message(["topic_wildcard_mentioned"]).isMentioned)
+    }
+
     @Test func heartbeatAndFlags() throws {
         let events = try decodeEvents(
             Fixtures.eventsJSON([

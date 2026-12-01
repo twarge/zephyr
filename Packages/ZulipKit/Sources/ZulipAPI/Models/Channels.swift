@@ -39,6 +39,9 @@ public struct Subscription: Decodable, Sendable, Hashable, Identifiable {
     public var inviteOnly: Bool?
     /// Per-channel "notify for all messages" (nil = realm default off).
     public var desktopNotifications: Bool?
+    /// Whether wildcard mentions (@all, @topic) notify like personal ones
+    /// in this channel (nil = the user-level `wildcard_mentions_notify`).
+    public var wildcardMentionsNotify: Bool?
     /// Server-computed average messages per week, for autocomplete
     /// ranking of channels with no locally-known activity.
     public var streamWeeklyTraffic: Int?
@@ -49,7 +52,8 @@ public struct Subscription: Decodable, Sendable, Hashable, Identifiable {
     public init(
         streamId: Int, name: String, description: String? = nil, color: String? = nil,
         isMuted: Bool? = nil, pinToTop: Bool? = nil, inviteOnly: Bool? = nil,
-        desktopNotifications: Bool? = nil, streamWeeklyTraffic: Int? = nil
+        desktopNotifications: Bool? = nil, wildcardMentionsNotify: Bool? = nil,
+        streamWeeklyTraffic: Int? = nil
     ) {
         self.streamId = streamId
         self.name = name
@@ -59,6 +63,7 @@ public struct Subscription: Decodable, Sendable, Hashable, Identifiable {
         self.pinToTop = pinToTop
         self.inviteOnly = inviteOnly
         self.desktopNotifications = desktopNotifications
+        self.wildcardMentionsNotify = wildcardMentionsNotify
         self.streamWeeklyTraffic = streamWeeklyTraffic
     }
 }

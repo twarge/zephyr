@@ -51,6 +51,8 @@ public struct InitialSnapshot: Decodable, Sendable {
 
     /// Whether the user is an organization administrator.
     public var isAdmin: Bool?
+    /// Every user group, system role groups and (with the
+    /// `include_deactivated_groups` capability) deactivated ones included.
     public var realmUserGroups: [UserGroup]?
     /// Who may delete any message / their own messages (Zulip 10+).
     public var realmCanDeleteAnyMessageGroup: GroupSettingValue?
@@ -66,6 +68,9 @@ public struct UserSettings: Decodable, Sendable {
     /// Whether Enter sends in the web compose box: the app's Return-sends
     /// preference while this is the only server, else just its seed.
     public var enterSends: Bool?
+    /// Whether wildcard mentions (@all, @topic) notify like personal
+    /// mentions; channels can override it.
+    public var wildcardMentionsNotify: Bool?
 }
 
 public struct RealmEmojiItem: Decodable, Sendable {

@@ -195,7 +195,11 @@ struct SlashCommand: Identifiable, Equatable {
 }
 
 private enum ComposeSuggestion: Identifiable {
-    case mention(User)
+    /// `silent` ("@_"): the mention notifies no one.
+    case mention(User, silent: Bool)
+    case groupMention(UserGroup, silent: Bool)
+    /// @all, @everyone, @channel, @topic.
+    case wildcard(WildcardMention)
     case emoji(EmojiEntry)
     case channel(Subscription)
     case topicLink(streamId: Int, channel: String, topic: String)
@@ -203,7 +207,9 @@ private enum ComposeSuggestion: Identifiable {
 
     var id: String {
         switch self {
-        case .mention(let user): "m\(user.userId)"
+        case .mention(let user, _): "m\(user.userId)"
+        case .groupMention(let group, _): "g\(group.id)"
+        case .wildcard(let wildcard): "w\(wildcard.rawValue)"
         case .emoji(let entry): "e\(entry.id)"
         case .channel(let sub): "c\(sub.streamId)"
         case .topicLink(let streamId, _, let topic): "t\(streamId)>\(topic)"
@@ -215,7 +221,9 @@ private enum ComposeSuggestion: Identifiable {
     @MainActor
     func completion(in store: PerAccountStore) -> String {
         switch self {
-        case .mention(let user): "@**\(user.fullName)** "
+        case .mention(let user, let silent): user.mentionMarkdown(silent: silent) + " "
+        case .groupMention(let group, let silent): group.mentionMarkdown(silent: silent) + " "
+        case .wildcard(let wildcard): wildcard.markdown() + " "
         case .emoji(let entry): ":\(entry.name): "
         case .channel(let sub):
             ConversationKey.channelReference(streamId: sub.streamId, in: store) + " "
@@ -1019,16 +1027,51 @@ struct ComposeBar: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
     }
 
+    /// Whom a wildcard reaches, as the web typeahead words it.
+    private func wildcardSummary(_ wildcard: WildcardMention) -> String {
+        switch wildcard {
+        case .topic: "Notify topic"
+        case .all, .everyone, .channel:
+            currentStreamId != nil ? "Notify channel" : "Notify recipients"
+        }
+    }
+
     @ViewBuilder
     private func suggestionLabel(_ suggestion: ComposeSuggestion) -> some View {
         switch suggestion {
-        case .mention(let user):
+        case .mention(let user, _):
             HStack(spacing: 6) {
                 AvatarView(store: store, userId: user.userId, size: 18)
                 Text(user.fullName)
                 if user.isBot {
                     Image(systemName: "cpu").font(.caption2).foregroundStyle(.tertiary)
                 }
+            }
+        case .groupMention(let group, _):
+            HStack(spacing: 6) {
+                Image(systemName: "person.2.fill")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 18)
+                Text(group.name)
+                if let description = group.description, !description.isEmpty {
+                    Text(description)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        case .wildcard(let wildcard):
+            HStack(spacing: 6) {
+                Image(systemName: "megaphone.fill")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 18)
+                Text(wildcard.rawValue)
+                Text(wildcardSummary(wildcard))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
         case .emoji(let entry):
             HStack(spacing: 6) {
@@ -1123,12 +1166,22 @@ struct ComposeBar: View {
             for message in keys.activeFeed?.messages ?? [] {
                 spoke[message.senderId] = message.id
             }
-            let users = ComposeRanking.topUsers(
-                store.users.values.lazy.filter { $0.isActive != false },
+            // People, user groups and the wildcards (@all, @topic) in
+            // one list; "@_" makes the pick a silent mention.
+            let (candidates, silent) = ComposeRanking.topMentions(
+                users: store.users.values.lazy.filter { $0.isActive != false },
+                groups: store.mentionableGroups,
+                wildcards: WildcardMention.available(inChannel: currentStreamId != nil),
                 matching: query, limit: 6,
                 conversationRecency: spoke,
                 dmRecency: store.conversations.dmRecencyByUser)
-            suggestions = users.map { .mention($0) }
+            suggestions = candidates.map { candidate in
+                switch candidate {
+                case .user(let user): .mention(user, silent: silent)
+                case .group(let group): .groupMention(group, silent: silent)
+                case .wildcard(let wildcard): .wildcard(wildcard)
+                }
+            }
         case .emoji(let query):
             store.loadEmojiCatalogIfNeeded()
             let prefixMatches = store.emojiEntries.filter {

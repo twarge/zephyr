@@ -73,6 +73,66 @@ public enum ComposeRanking {
         }.map(\.0)
     }
 
+    /// One row of the @-mention typeahead.
+    public enum MentionCandidate: Sendable, Hashable {
+        case user(User)
+        case group(UserGroup)
+        case wildcard(WildcardMention)
+    }
+
+    /// What "@query" offers, most relevant first: people, user groups and
+    /// wildcards share one list, ranked by match quality — a wildcard
+    /// leads its bucket (typing "@all" means @all), then people in
+    /// `topUsers` order, then groups by name. An empty query lists
+    /// people, with the first wildcard after them. A query starting with
+    /// "_" asks for a silent mention, as on the web: people and groups
+    /// only (a silent wildcard is typed out by hand).
+    public static func topMentions(
+        users: some Sequence<User>, groups: some Sequence<UserGroup>,
+        wildcards: [WildcardMention], matching rawQuery: String, limit: Int,
+        conversationRecency: [Int: Int], dmRecency: [Int: Int]
+    ) -> (candidates: [MentionCandidate], silent: Bool) {
+        let silent = rawQuery.hasPrefix("_")
+        let query = silent ? String(rawQuery.dropFirst()) : rawQuery
+        let people = topUsers(
+            users, matching: query, limit: limit,
+            conversationRecency: conversationRecency, dmRecency: dmRecency)
+        guard !query.isEmpty else {
+            // People first; one wildcard keeps the feature discoverable.
+            let wildcard = silent ? [] : wildcards.prefix(1).map(MentionCandidate.wildcard)
+            return (people.prefix(limit - wildcard.count).map(MentionCandidate.user) + wildcard,
+                    silent)
+        }
+        var ranked: [(MentionCandidate, MatchQuality, Int)] = []
+        if !silent {
+            // Wildcards complete from their first letters only: "al"
+            // offers @all, "ll" doesn't.
+            for wildcard in wildcards {
+                if let quality = quality(of: wildcard.rawValue, query: query), quality <= .prefix {
+                    ranked.append((.wildcard(wildcard), quality, 0))
+                }
+            }
+        }
+        for user in people {
+            ranked.append((.user(user), quality(of: user.fullName, query: query) ?? .substring, 1))
+        }
+        let matchingGroups = groups.lazy.compactMap { group -> (UserGroup, MatchQuality)? in
+            quality(of: group.name, query: query).map { (group, $0) }
+        }
+        for (group, quality) in top(limit, of: matchingGroups, by: { a, b in
+            a.1 != b.1 ? a.1 < b.1 : a.0.name < b.0.name
+        }) {
+            ranked.append((.group(group), quality, 2))
+        }
+        // Stable within a kind: `ranked` holds each kind in its own order.
+        let ordered = ranked.enumerated().sorted { a, b in
+            if a.element.1 != b.element.1 { return a.element.1 < b.element.1 }
+            if a.element.2 != b.element.2 { return a.element.2 < b.element.2 }
+            return a.offset < b.offset
+        }
+        return (ordered.prefix(limit).map(\.element.0), silent)
+    }
+
     /// Channels matching `query`, most relevant first: match quality, the
     /// channel being composed to, latest local message, the server's
     /// weekly traffic (covers channels we've never loaded), then name.

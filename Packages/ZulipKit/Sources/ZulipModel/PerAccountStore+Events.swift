@@ -163,7 +163,8 @@ extension PerAccountStore {
             message.flags = e.flags
             messages[message.id] = message
             cachedMessageIds.remove(message.id)
-            unreads.handleMessage(message, flags: e.flags)
+            unreads.handleMessage(
+                message, flags: e.flags, isMention: isUnreadMention(message, flags: e.flags))
             conversations.noteMessage(message, selfUserId: selfUserId)
             forEachMessageList { $0.handleNewMessage(message, selfUserId: selfUserId) }
             if let localId = e.localMessageId {
@@ -273,6 +274,9 @@ extension PerAccountStore {
             case "desktop_notifications":
                 subscription.desktopNotifications =
                     e.boolValue ?? subscription.desktopNotifications
+            case "wildcard_mentions_notify":
+                // Null (no bool) goes back to the user-level setting.
+                subscription.wildcardMentionsNotify = e.boolValue
             case "color":
                 subscription.color = e.stringValue ?? subscription.color
             default:
@@ -364,6 +368,53 @@ extension PerAccountStore {
             if e.property == "enter_sends", let enterSends = e.boolValue {
                 serverEnterSends = enterSends
             }
+            if e.property == "wildcard_mentions_notify", let notify = e.boolValue {
+                wildcardMentionsNotify = notify
+            }
+
+        case .userGroupAdd(let group):
+            userGroups[group.id] = group
+            userGroupsDidChange()
+
+        case .userGroupUpdate(let e):
+            guard var group = userGroups[e.groupId] else { break }
+            if let name = e.name { group.name = name }
+            if let description = e.description { group.description = description }
+            if let deactivated = e.deactivated { group.deactivated = deactivated }
+            if let canMention = e.canMentionGroup { group.canMentionGroup = canMention }
+            userGroups[e.groupId] = group
+            // Deactivation takes the group out of every membership chain.
+            if e.deactivated != nil { userGroupsDidChange() }
+
+        case .userGroupRemove(let groupId):
+            userGroups.removeValue(forKey: groupId)
+            userGroupsDidChange()
+
+        case .userGroupAddMembers(let groupId, let userIds):
+            guard var group = userGroups[groupId] else { break }
+            let members = group.members ?? []
+            group.members = members + userIds.filter { !members.contains($0) }
+            userGroups[groupId] = group
+            if userIds.contains(selfUserId) { userGroupsDidChange() }
+
+        case .userGroupRemoveMembers(let groupId, let userIds):
+            guard var group = userGroups[groupId] else { break }
+            group.members?.removeAll { userIds.contains($0) }
+            userGroups[groupId] = group
+            if userIds.contains(selfUserId) { userGroupsDidChange() }
+
+        case .userGroupAddSubgroups(let groupId, let subgroupIds):
+            guard var group = userGroups[groupId] else { break }
+            let subgroups = group.directSubgroupIds ?? []
+            group.directSubgroupIds = subgroups + subgroupIds.filter { !subgroups.contains($0) }
+            userGroups[groupId] = group
+            userGroupsDidChange()
+
+        case .userGroupRemoveSubgroups(let groupId, let subgroupIds):
+            guard var group = userGroups[groupId] else { break }
+            group.directSubgroupIds?.removeAll { subgroupIds.contains($0) }
+            userGroups[groupId] = group
+            userGroupsDidChange()
 
         case .realmEmojiReplace(let all):
             realmEmoji = all

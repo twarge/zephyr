@@ -131,7 +131,11 @@ extension PerAccountStore {
         return now.timeIntervalSince1970 - TimeInterval(message.timestamp) <= TimeInterval(limit)
     }
 
-    static func groupIds(containing userId: Int, in groups: [UserGroup]) -> Set<Int> {
+    /// Every group `userId` belongs to, directly or through subgroups.
+    /// Deactivated groups have no members to speak of: they can't be
+    /// mentioned or hold a permission.
+    static func groupIds(containing userId: Int, in groups: some Collection<UserGroup>) -> Set<Int> {
+        let groups = groups.filter { $0.deactivated != true }
         var ids = Set(groups.filter { $0.members?.contains(userId) == true }.map(\.id))
         var grew = true
         while grew {

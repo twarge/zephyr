@@ -52,6 +52,15 @@ public struct Event: Sendable {
         case channelFolderUpdate(ChannelFolderUpdateEvent)
         /// New display order: folder ids, first to last.
         case channelFolderReorder(order: [Int])
+        case userGroupAdd(UserGroup)
+        case userGroupUpdate(UserGroupUpdateEvent)
+        /// Only sent to clients without `include_deactivated_groups` (and
+        /// by servers before Zulip 10, FL 294, for a deleted group).
+        case userGroupRemove(groupId: Int)
+        case userGroupAddMembers(groupId: Int, userIds: [Int])
+        case userGroupRemoveMembers(groupId: Int, userIds: [Int])
+        case userGroupAddSubgroups(groupId: Int, subgroupIds: [Int])
+        case userGroupRemoveSubgroups(groupId: Int, subgroupIds: [Int])
         case unexpected(type: String, op: String?)
     }
 }
@@ -190,6 +199,52 @@ public struct ChannelFolderUpdateEvent: Decodable, Sendable {
         name = data.name
         isArchived = data.isArchived
     }
+}
+
+/// `user_group/update`: only the changed properties are present.
+public struct UserGroupUpdateEvent: Decodable, Sendable {
+    public var groupId: Int
+    public var name: String?
+    public var description: String?
+    /// Deactivation and reactivation (Zulip 10+, FL 290).
+    public var deactivated: Bool?
+    public var canMentionGroup: GroupSettingValue?
+
+    private enum CodingKeys: String, CodingKey { case groupId, data }
+    private struct Changes: Decodable {
+        var name: String?
+        var description: String?
+        var deactivated: Bool?
+        var canMentionGroup: GroupSettingValue?
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        groupId = try container.decode(Int.self, forKey: .groupId)
+        let data = try container.decode(Changes.self, forKey: .data)
+        name = data.name
+        description = data.description
+        deactivated = data.deactivated
+        canMentionGroup = data.canMentionGroup
+    }
+}
+
+private struct UserGroupEnvelope: Decodable {
+    var group: UserGroup
+}
+
+private struct UserGroupIdEnvelope: Decodable {
+    var groupId: Int
+}
+
+private struct UserGroupMembersEnvelope: Decodable {
+    var groupId: Int
+    var userIds: [Int]
+}
+
+private struct UserGroupSubgroupsEnvelope: Decodable {
+    var groupId: Int
+    var directSubgroupIds: [Int]
 }
 
 private struct RealmEmojiEnvelope: Decodable {
@@ -381,6 +436,26 @@ extension Event: Decodable {
             kind = .channelFolderUpdate(try ChannelFolderUpdateEvent(from: decoder))
         case ("channel_folder", "reorder"):
             kind = .channelFolderReorder(order: try ChannelFolderReorderEnvelope(from: decoder).order)
+        case ("user_group", "add"):
+            kind = .userGroupAdd(try UserGroupEnvelope(from: decoder).group)
+        case ("user_group", "update"):
+            kind = .userGroupUpdate(try UserGroupUpdateEvent(from: decoder))
+        case ("user_group", "remove"):
+            kind = .userGroupRemove(groupId: try UserGroupIdEnvelope(from: decoder).groupId)
+        case ("user_group", "add_members"):
+            let envelope = try UserGroupMembersEnvelope(from: decoder)
+            kind = .userGroupAddMembers(groupId: envelope.groupId, userIds: envelope.userIds)
+        case ("user_group", "remove_members"):
+            let envelope = try UserGroupMembersEnvelope(from: decoder)
+            kind = .userGroupRemoveMembers(groupId: envelope.groupId, userIds: envelope.userIds)
+        case ("user_group", "add_subgroups"):
+            let envelope = try UserGroupSubgroupsEnvelope(from: decoder)
+            kind = .userGroupAddSubgroups(
+                groupId: envelope.groupId, subgroupIds: envelope.directSubgroupIds)
+        case ("user_group", "remove_subgroups"):
+            let envelope = try UserGroupSubgroupsEnvelope(from: decoder)
+            kind = .userGroupRemoveSubgroups(
+                groupId: envelope.groupId, subgroupIds: envelope.directSubgroupIds)
         default:
             kind = .unexpected(type: type, op: op)
         }

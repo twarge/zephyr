@@ -38,11 +38,21 @@ public final class PerAccountStore {
     /// change still queued for replay.
     public internal(set) var serverEnterSends: Bool?
 
+    /// The server's "wildcard mentions notify like personal ones" setting
+    /// (nil when the snapshot predates fetching it), kept live by
+    /// `user_settings` events; channels can override it.
+    public internal(set) var wildcardMentionsNotify: Bool?
+
+    /// Every user group by id — system role groups and deactivated ones
+    /// included — kept live by `user_group` events.
+    public internal(set) var userGroups: [Int: UserGroup] = [:]
+    /// Every group the user belongs to, through subgroups too (follows
+    /// `userGroups`).
+    public internal(set) var selfGroupIds: Set<Int> = []
+
     /// Delete permissions as of the snapshot (not kept live by events; the
     /// server has the final say).
     @ObservationIgnored let isAdmin: Bool
-    /// Every group the user belongs to, through subgroups too.
-    @ObservationIgnored let selfGroupIds: Set<Int>
     @ObservationIgnored let canDeleteAnyMessageGroup: GroupSettingValue?
     @ObservationIgnored let canDeleteOwnMessageGroup: GroupSettingValue?
     @ObservationIgnored let messageDeleteLimitSeconds: Int?
@@ -227,8 +237,10 @@ public final class PerAccountStore {
         eventQueueLongpollTimeoutSeconds = snapshot.eventQueueLongpollTimeoutSeconds ?? 90
         serverEnterSends = snapshot.userSettings?.enterSends
         isAdmin = snapshot.isAdmin ?? false
-        selfGroupIds = Self.groupIds(
-            containing: account.userId, in: snapshot.realmUserGroups ?? [])
+        wildcardMentionsNotify = snapshot.userSettings?.wildcardMentionsNotify
+        let groups = snapshot.realmUserGroups ?? []
+        userGroups = Dictionary(groups.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
+        selfGroupIds = Self.groupIds(containing: account.userId, in: groups)
         canDeleteAnyMessageGroup = snapshot.realmCanDeleteAnyMessageGroup
         canDeleteOwnMessageGroup = snapshot.realmCanDeleteOwnMessageGroup
         messageDeleteLimitSeconds = snapshot.realmMessageContentDeleteLimitSeconds

@@ -21,11 +21,7 @@ extension Narrow {
             let normalize = { (ids: [Int]) in Set(ids.filter { $0 != selfUserId }) }
             return normalize(recipients.map(\.id)) == normalize(userIds)
         case .mentions:
-            let flags = Set(message.flags ?? [])
-            return !flags.isDisjoint(with: [
-                "mentioned", "wildcard_mentioned", "stream_wildcard_mentioned",
-                "topic_wildcard_mentioned",
-            ])
+            return message.isMentioned
         case .starred:
             return (message.flags ?? []).contains("starred")
         case .custom:

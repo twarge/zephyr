@@ -108,6 +108,7 @@ private struct MessageWindowContent: View {
                         content: message.hidesLinkPreviews
                             ? parsed.withoutLinkPreviews() : parsed,
                         connection: store.connection)
+                        .environment(\.mentionReader, store.mentionReader(for: message))
                         // Same menu over the text: selectable Text otherwise
                         // substitutes the system edit menu on right-click,
                         // which a SwiftUI .contextMenu can't override on

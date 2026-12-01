@@ -190,6 +190,13 @@ With `apply_markdown: true`, `content` is server-rendered HTML (`content_type:
 - **Mentions**: `<span class="user-mention" data-user-id="31">@Name</span>`; variants:
   `user-mention silent`, `user-group-mention` (+`data-user-group-id`), wildcard
   `channel-wildcard-mention` (`data-user-id="*"`), `<span class="topic-mention">`.
+  Markdown: `@**all**`/`@**everyone**`/`@**channel**` (legacy `@**stream**`),
+  `@**topic**`, groups `@*name*`; a `_` after the `@` makes any of them silent. Flags:
+  `mentioned` (by name or through a group), `stream_wildcard_mentioned` /
+  `topic_wildcard_mentioned` (FL 224) beside the legacy `wildcard_mentioned`. Groups are
+  `realm_user_groups` + `user_group` events (add/update/remove, members, subgroups);
+  wildcard mentions notify per `wildcard_mentions_notify` (subscription, else
+  `user_settings`) and count as unread mentions only outside muted topics/channels.
 - **Emoji**: unicode `<span class="emoji emoji-263a" title="…">:name:</span>` (codepoints
   in the class); custom `<img class="emoji" src="/user_avatars/…">`.
 - **Internal links**: `<a class="stream" data-stream-id="9">`, `class="stream-topic"`,

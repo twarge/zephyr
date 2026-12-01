@@ -70,10 +70,9 @@ final class NotificationManager: NSObject {
         }
         guard !event.flags.contains("read") else { return }
 
-        let isMention = !Set(event.flags).isDisjoint(with: [
-            "mentioned", "wildcard_mentioned", "stream_wildcard_mentioned",
-            "topic_wildcard_mentioned",
-        ])
+        // Direct and group mentions, and the wildcard ones (@all, @topic)
+        // the user's settings let through.
+        let isMention = store.isNotifyingMention(message, flags: event.flags)
         if let streamId = message.streamId,
            store.topicVisibility(streamId: streamId, topic: message.subject) == .muted,
            !isMention {

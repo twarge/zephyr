@@ -69,6 +69,12 @@ struct MessageRow: View {
         !(message.flags ?? []).contains("read")
     }
 
+    /// The message mentions the reader — by name, through a group, or by
+    /// a wildcard (@all, @topic): it gets the row tint.
+    private var mentionsReader: Bool {
+        message.isMentioned && message.senderId != store.selfUserId
+    }
+
     /// The system selection highlight (follows the user's accent setting).
     static var selectionColor: Color {
         #if os(macOS)
@@ -134,6 +140,7 @@ struct MessageRow: View {
                 } else {
                     MessageContentView(
                         content: content, connection: store.connection)
+                        .environment(\.mentionReader, store.mentionReader(for: message))
                         // Same menu over the text: selectable Text otherwise
                         // substitutes the system edit menu on right-click,
                         // which a SwiftUI .contextMenu can't override on
@@ -153,7 +160,9 @@ struct MessageRow: View {
         .padding(.vertical, 1)
         .padding(.horizontal, 4)
         .background(
-            isLinkTarget ? Color.yellow.opacity(0.22) : .clear,
+            isLinkTarget
+                ? Color.yellow.opacity(0.22)
+                : mentionsReader ? Color.accentColor.opacity(0.07) : .clear,
             in: RoundedRectangle(cornerRadius: 6))
         // Selection reads as a system-highlight outline, not a fill; the
         // anchor gets the full ring, extended members a lighter one.

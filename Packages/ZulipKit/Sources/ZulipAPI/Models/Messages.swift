@@ -89,6 +89,26 @@ public struct Message: Codable, Sendable, Identifiable, Equatable {
     public var hidesLinkPreviews: Bool {
         (flags ?? []).contains(Self.hideLinkPreviewsFlag)
     }
+
+    /// `mentioned`: the reader was mentioned by name or through a user
+    /// group they belong to.
+    public static let directMentionFlag = "mentioned"
+    /// A wildcard mention (@all, @topic) reached the reader. Zulip 8
+    /// (FL 224) split `wildcard_mentioned` into the channel and topic
+    /// flags and keeps sending the old one alongside.
+    public static let wildcardMentionFlags: Set<String> = [
+        "wildcard_mentioned", "stream_wildcard_mentioned", "topic_wildcard_mentioned",
+    ]
+    /// Every flag that puts a message in the Mentions view.
+    public static let mentionFlags: Set<String> =
+        wildcardMentionFlags.union([directMentionFlag])
+
+    /// Whether the reader was mentioned: directly, through a group, or
+    /// by a wildcard.
+    public var isMentioned: Bool {
+        guard let flags else { return false }
+        return flags.contains { Self.mentionFlags.contains($0) }
+    }
 }
 
 /// One widget submessage: `content` is a JSON-encoded widget event.

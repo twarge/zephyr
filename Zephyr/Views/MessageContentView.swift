@@ -29,10 +29,18 @@ struct MessageContentView: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Who the content is drawn for: mentions addressed to them (by name,
+    /// through a group, or by a wildcard) draw as a stronger pill. Nil
+    /// (previews, drafts) draws every mention alike.
+    @Entry var mentionReader: MentionReader?
+}
+
 struct BlockNodeView: View {
     let block: BlockNode
     let connection: ApiConnection
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.mentionReader) private var mentionReader
 
     var body: some View {
         switch block {
@@ -108,7 +116,8 @@ struct BlockNodeView: View {
     }
 
     private func inlineText(_ inlines: [InlineNode]) -> Text {
-        InlineRenderer.text(inlines, connection: connection, colorScheme: colorScheme)
+        InlineRenderer.text(
+            inlines, connection: connection, colorScheme: colorScheme, reader: mentionReader)
     }
 
     /// Multiline body text must insist on its ideal height: in the feed's
@@ -292,6 +301,7 @@ private struct MessageTableView: View {
     let table: TableNode
     let connection: ApiConnection
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.mentionReader) private var mentionReader
 
     private func alignment(_ column: Int) -> HorizontalAlignment {
         switch table.alignments[safe: column] ?? nil {
@@ -308,7 +318,7 @@ private struct MessageTableView: View {
                     ForEach(table.headerCells.indices, id: \.self) { column in
                         InlineRenderer.text(
                             table.headerCells[column], connection: connection,
-                            colorScheme: colorScheme)
+                            colorScheme: colorScheme, reader: mentionReader)
                             .bold()
                             .gridColumnAlignment(alignment(column))
                     }
@@ -319,7 +329,7 @@ private struct MessageTableView: View {
                         ForEach(table.rows[rowIndex].indices, id: \.self) { column in
                             InlineRenderer.text(
                                 table.rows[rowIndex][column], connection: connection,
-                                colorScheme: colorScheme)
+                                colorScheme: colorScheme, reader: mentionReader)
                         }
                     }
                 }
@@ -732,6 +742,7 @@ private struct SpoilerView: View {
     let connection: ApiConnection
     @State private var revealed = false
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.mentionReader) private var mentionReader
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -745,7 +756,8 @@ private struct SpoilerView: View {
                         Text("Spoiler").italic()
                     } else {
                         InlineRenderer.text(
-                            header, connection: connection, colorScheme: colorScheme)
+                            header, connection: connection, colorScheme: colorScheme,
+                            reader: mentionReader)
                     }
                 }
             }
@@ -992,14 +1004,18 @@ enum InlineRenderer {
         var intents: InlinePresentationIntent = []
         var link: URL?
         var isMention = false
+        /// A mention addressed to the reader (the stronger pill).
+        var isOwnMention = false
         var isSecondary = false
         var isHighlight = false
     }
 
     static func text(
-        _ inlines: [InlineNode], connection: ApiConnection, colorScheme: ColorScheme
+        _ inlines: [InlineNode], connection: ApiConnection, colorScheme: ColorScheme,
+        reader: MentionReader? = nil
     ) -> Text {
-        let builder = Builder(connection: connection, mathColor: mathColor(for: colorScheme))
+        let builder = Builder(
+            connection: connection, mathColor: mathColor(for: colorScheme), reader: reader)
         append(inlines, style: Style(), into: builder)
         return builder.finish()
     }
@@ -1015,14 +1031,16 @@ enum InlineRenderer {
     final class Builder {
         let connection: ApiConnection
         let mathColor: MathColor
+        let reader: MentionReader?
         private var segments: [Text] = []
         private var buffer = AttributedString()
 
         var realmURL: URL { connection.realmURL }
 
-        init(connection: ApiConnection, mathColor: MathColor) {
+        init(connection: ApiConnection, mathColor: MathColor, reader: MentionReader? = nil) {
             self.connection = connection
             self.mathColor = mathColor
+            self.reader = reader
         }
 
         static func += (builder: Builder, attributed: AttributedString) {
@@ -1107,7 +1125,10 @@ enum InlineRenderer {
                 append(link.text, style: nested, into: builder)
             case .mention(let mention):
                 var nested = style
+                // User, group and wildcard mentions alike; a silent one
+                // reads as plain text.
                 nested.isMention = !mention.silent
+                nested.isOwnMention = builder.reader.map(mention.addresses) ?? false
                 builder += styled(mention.text, nested)
             case .emoji(.unicode(let character, _)):
                 builder += styled(character, style)
@@ -1146,7 +1167,8 @@ enum InlineRenderer {
         }
         if style.isMention {
             attributed.foregroundColor = .accentColor
-            attributed.backgroundColor = Color.accentColor.opacity(0.12)
+            attributed.backgroundColor = Color.accentColor.opacity(
+                style.isOwnMention ? 0.3 : 0.12)
         }
         if style.isSecondary {
             attributed.foregroundColor = .secondary

@@ -49,6 +49,56 @@ struct ContentParserTests {
         #expect(wMention.target == .channelWildcard)
     }
 
+    @Test func topicAndSilentWildcardMentions() {
+        func mention(_ html: String) -> MentionNode? {
+            guard case .paragraph(let inlines) = ContentParser.parse(html: html).blocks.first,
+                  case .mention(let mention) = inlines.first else { return nil }
+            return mention
+        }
+        #expect(
+            mention(#"<p><span class="topic-mention">@topic</span></p>"#)
+                == MentionNode(text: "@topic", target: .topicWildcard, silent: false))
+        #expect(
+            mention(#"<p><span class="topic-mention silent">topic</span></p>"#)
+                == MentionNode(text: "topic", target: .topicWildcard, silent: true))
+        #expect(
+            mention(
+                #"<p><span class="user-mention channel-wildcard-mention silent" data-user-id="*">all</span></p>"#)
+                == MentionNode(text: "all", target: .channelWildcard, silent: true))
+        // Servers before the class existed mark the wildcard by id alone.
+        #expect(
+            mention(#"<p><span class="user-mention" data-user-id="*">@everyone</span></p>"#)
+                == MentionNode(text: "@everyone", target: .channelWildcard, silent: false))
+        #expect(
+            mention(
+                #"<p><span class="user-group-mention silent" data-user-group-id="17">support</span></p>"#)
+                == MentionNode(text: "support", target: .userGroup(id: 17), silent: true))
+    }
+
+    @Test func mentionsAddressTheReader() {
+        let reader = MentionReader(userId: 31, groupIds: [17, 20])
+        func node(_ target: MentionNode.Target, silent: Bool = false) -> MentionNode {
+            MentionNode(text: "@x", target: target, silent: silent)
+        }
+        #expect(node(.user(id: 31)).addresses(reader))
+        #expect(!node(.user(id: 32)).addresses(reader))
+        #expect(!node(.user(id: nil)).addresses(reader))
+        // Groups the reader belongs to (subgroup membership is the
+        // caller's to resolve into `groupIds`).
+        #expect(node(.userGroup(id: 17)).addresses(reader))
+        #expect(!node(.userGroup(id: 18)).addresses(reader))
+        #expect(!node(.userGroup(id: nil)).addresses(reader))
+        #expect(node(.channelWildcard).addresses(reader))
+        // @topic reaches participants only, which the flag says.
+        #expect(!node(.topicWildcard).addresses(reader))
+        #expect(node(.topicWildcard).addresses(
+            MentionReader(userId: 31, isTopicParticipant: true)))
+        // Silent mentions address no one.
+        #expect(!node(.user(id: 31), silent: true).addresses(reader))
+        #expect(!node(.userGroup(id: 17), silent: true).addresses(reader))
+        #expect(!node(.channelWildcard, silent: true).addresses(reader))
+    }
+
     @Test func groupMention() {
         let content = ContentParser.parse(
             html: #"<p><span class="user-group-mention" data-user-group-id="17">@support</span></p>"#)

@@ -120,15 +120,15 @@ public final class Unreads {
         }
     }
 
-    private static let mentionFlags: Set<String> = [
-        "mentioned", "wildcard_mentioned", "stream_wildcard_mentioned", "topic_wildcard_mentioned",
-    ]
+    private static let mentionFlags = Message.mentionFlags
 
-    func handleMessage(_ message: Message, flags: [String]) {
+    /// `isMention` overrides the flags' own answer: the store knows which
+    /// wildcard mentions the server would count (`isUnreadMention`).
+    func handleMessage(_ message: Message, flags: [String], isMention: Bool? = nil) {
         guard message.senderId != selfUserId, !flags.contains("read") else { return }
         guard let key = Self.conversationKey(for: message, selfUserId: selfUserId) else { return }
         insert(message.id, into: key)
-        if !Set(flags).isDisjoint(with: Self.mentionFlags) {
+        if isMention ?? !Set(flags).isDisjoint(with: Self.mentionFlags) {
             mentionIds.insert(message.id)
         }
     }
