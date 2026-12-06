@@ -80,8 +80,12 @@ struct MoveTopicSheet: View {
         let target = targetTopic
         if target.isEmpty && !destinationPolicy.allowsEmptyTopic { return false }
         switch subject {
-        case .message:
-            return true
+        case .message(let message):
+            // Somewhere new: another channel or another topic. The field
+            // starts as the display name (✔ stripped), which isn't a move
+            // either.
+            return streamId != sourceStreamId
+                || (target != message.topic && target != TopicName.displayName(message.topic))
         case .topic(_, let name, _):
             // A channel change alone is a valid move; otherwise the name
             // must actually change.

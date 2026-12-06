@@ -123,9 +123,13 @@ private struct TVMessageRow: View {
             HStack(alignment: .firstTextBaseline, spacing: 16) {
                 Text(message.senderFullName)
                     .font(.title3.weight(.semibold))
-                Text(TopicName.displayName(message.topic))
-                    .font(.title3)
-                    .foregroundStyle(.tint)
+                // A general-chat-only channel has no topic to show.
+                if let streamId = message.streamId,
+                   let label = store.topicLabel(streamId: streamId, topic: message.topic) {
+                    Text(label)
+                        .font(.title3)
+                        .foregroundStyle(.tint)
+                }
                 Spacer()
                 Text(
                     Date(timeIntervalSince1970: TimeInterval(message.timestamp))

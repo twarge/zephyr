@@ -66,6 +66,21 @@ struct TopicsPolicyDecodingTests {
         ])
     }
 
+    @Test func malformedRealmSettingsAreSkipped() throws {
+        // A mistyped value in `data` drops the settings, not the event batch.
+        let events = try decodeEvents(
+            Fixtures.eventsJSON([
+                #"{"id": 1, "type": "realm", "op": "update_dict", "property": "default", "data": {"topics_policy": 3}}"#,
+                #"{"id": 2, "type": "realm", "op": "deactivated", "realm_id": 1}"#,
+            ]))
+        #expect(events.count == 2)
+        guard case .realmUpdate(let e) = events[0].kind else {
+            Issue.record("expected realm update")
+            return
+        }
+        #expect(e == RealmUpdateEvent())
+    }
+
     @Test func streamUpdateCarriesChannelPolicy() throws {
         let events = try decodeEvents(
             Fixtures.eventsJSON([

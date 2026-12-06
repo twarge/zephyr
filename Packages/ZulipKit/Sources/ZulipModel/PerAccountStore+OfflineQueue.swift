@@ -274,6 +274,8 @@ extension PerAccountStore {
     public func retrySend(_ localId: String) {
         guard let index = outbox.firstIndex(where: { $0.id == localId }) else { return }
         outbox[index].state = .sending
+        // Moved now so the entry shows where it's going; performSend
+        // checks again for the automatic resends that don't come here.
         outbox[index].destination = sendableDestination(outbox[index].destination)
         persistOutbox()
         Task { await performSend(localId: localId) }
@@ -286,7 +288,17 @@ extension PerAccountStore {
     }
 
     func performSend(localId: String) async {
-        guard let message = outbox.first(where: { $0.id == localId }) else { return }
+        guard let index = outbox.firstIndex(where: { $0.id == localId }) else { return }
+        // Every attempt — first send, manual retry, offline flush — goes
+        // where the channel's current topics policy accepts it: a policy
+        // change since the message was queued would otherwise get it
+        // refused.
+        let destination = sendableDestination(outbox[index].destination)
+        if destination != outbox[index].destination {
+            outbox[index].destination = destination
+            persistOutbox()
+        }
+        let message = outbox[index]
         let endActivity = BackgroundActivity.begin("send")
         defer { endActivity() }
         do {

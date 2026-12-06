@@ -14,8 +14,10 @@ public enum EffectiveTopicsPolicy: Sendable, Hashable {
 
     /// The organization default. Servers below FL 392 send only the
     /// boolean `mandatory_topics`; with neither, a topic is required.
+    /// Below FL 334 there is no empty topic to send to (the server files
+    /// it under "(no topic)"), so a topic is required there too.
     public static func realmDefault(
-        topicsPolicy: TopicsPolicy?, mandatoryTopics: Bool?
+        topicsPolicy: TopicsPolicy?, mandatoryTopics: Bool?, featureLevel: Int
     ) -> EffectiveTopicsPolicy {
         switch topicsPolicy {
         case .allowEmptyTopic: return .allowEmptyTopic
@@ -23,7 +25,9 @@ public enum EffectiveTopicsPolicy: Sendable, Hashable {
         // Not valid realm values; read them as the safe default.
         case .inherit, .emptyTopicOnly: return .disableEmptyTopic
         case nil:
-            guard let mandatoryTopics else { return .disableEmptyTopic }
+            guard let mandatoryTopics,
+                  featureLevel >= ApiConnection.emptyTopicFeatureLevel
+            else { return .disableEmptyTopic }
             return mandatoryTopics ? .disableEmptyTopic : .allowEmptyTopic
         }
     }
@@ -63,7 +67,9 @@ public enum EffectiveTopicsPolicy: Sendable, Hashable {
 extension PerAccountStore {
     /// The organization default for channels set to `inherit`.
     public var realmTopicsPolicy: EffectiveTopicsPolicy {
-        .realmDefault(topicsPolicy: realmTopicsPolicySetting, mandatoryTopics: realmMandatoryTopics)
+        .realmDefault(
+            topicsPolicy: realmTopicsPolicySetting, mandatoryTopics: realmMandatoryTopics,
+            featureLevel: zulipFeatureLevel)
     }
 
     /// What `streamId` accepts: its own policy (from the channel, else the

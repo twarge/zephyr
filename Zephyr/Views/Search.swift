@@ -50,7 +50,7 @@ nonisolated enum SearchToken: Identifiable, Hashable, Codable {
     var bubbleText: String {
         switch self {
         case .channel(_, let name): "#\(name)"
-        case .topic(let topic): "› \(TopicName.displayName(topic))"
+        case .topic(let topic): "› \(Self.topicName(topic))"
         case .sender(_, let name): "From: \(name)"
         case .dm(_, let name): "DM: \(name)"
         case .starred: "Starred"
@@ -60,11 +60,17 @@ nonisolated enum SearchToken: Identifiable, Hashable, Codable {
         }
     }
 
+    /// A topic token's name: the empty topic reads as "general chat".
+    private static func topicName(_ topic: String) -> String {
+        let display = TopicName.displayName(topic)
+        return display.isEmpty ? "general chat" : display
+    }
+
     /// Suggestion-row presentation.
     var suggestionTitle: String {
         switch self {
         case .channel(_, let name): "Search in #\(name)"
-        case .topic(let topic): "Topic: \(TopicName.displayName(topic))"
+        case .topic(let topic): "Topic: \(Self.topicName(topic))"
         case .sender(_, let name): "Messages from \(name)"
         case .dm(_, let name): "Direct messages with \(name)"
         case .starred: "Starred messages"

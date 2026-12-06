@@ -35,6 +35,10 @@ extension ApiConnection {
     static let reminderEventTypes = ["reminder", "reminders"]
     /// Reminders arrived with Zulip Server 11.
     public static let remindersFeatureLevel = 344
+    /// Empty-string ("general chat") topics, with the `empty_topic_name`
+    /// capability (Zulip 10). Older servers file an empty topic under
+    /// "(no topic)".
+    public static let emptyTopicFeatureLevel = 334
     /// Compose-preview link previews (`previewEmbedsFeatureLevel`).
     static let previewEmbedEventTypes = ["url_embed_data"]
     public static let fetchedEventTypes = [
