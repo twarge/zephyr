@@ -1,9 +1,9 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.4
 import PackageDescription
 
 let package = Package(
     name: "ZulipKit",
-    platforms: [.macOS(.v26), .iOS(.v26), .tvOS(.v18), .visionOS(.v26)],
+    platforms: [.macOS(.v27), .iOS(.v27), .tvOS(.v27), .visionOS(.v27)],
     products: [
         .library(name: "ZulipAPI", targets: ["ZulipAPI"]),
         .library(name: "ZulipModel", targets: ["ZulipModel"]),

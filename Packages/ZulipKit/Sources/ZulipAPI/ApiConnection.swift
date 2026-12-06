@@ -140,9 +140,7 @@ public struct URLSessionTransport: ApiTransport {
         return (data, http)
     }
 
-    private final class UploadProgressDelegate: NSObject, URLSessionTaskDelegate,
-        @unchecked Sendable {
-        // @unchecked: the only state is an immutable Sendable closure.
+    private final class UploadProgressDelegate: NSObject, URLSessionTaskDelegate, Sendable {
         private let callback: @Sendable (Double) -> Void
 
         init(callback: @escaping @Sendable (Double) -> Void) {

@@ -2,7 +2,7 @@ import Foundation
 
 /// Relays the share extension's Darwin notification (posted after it
 /// writes an inbox item) as an in-process notification on the main
-/// queue. Darwin notifications carry no payload; observers re-read the
+/// actor. Darwin notifications carry no payload; observers re-read the
 /// inbox.
 enum ShareInboxSignal {
     /// Must match the name the share extension posts.
@@ -19,7 +19,7 @@ enum ShareInboxSignal {
             CFNotificationCenterGetDarwinNotifyCenter(), nil,
             { _, _, _, _, _ in
                 // Delivered on an arbitrary thread.
-                DispatchQueue.main.async {
+                Task { @MainActor in
                     NotificationCenter.default.post(
                         name: Notification.Name(ShareInboxSignal.darwinName), object: nil)
                 }

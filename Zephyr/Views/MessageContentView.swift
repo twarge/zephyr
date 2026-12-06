@@ -611,16 +611,17 @@ func mediaDragProvider(path: String, connection: ApiConnection) -> NSItemProvide
     // nothing, so unknown extensions keep the full name.
     provider.suggestedName = contentType == .data
         ? filename : (filename as NSString).deletingPathExtension
+    // The type-identifier form: its completion block is Sendable (the
+    // UTType form's isn't annotated), so the download can call it from
+    // any thread.
     provider.registerFileRepresentation(
-        for: contentType, visibility: .all
+        forTypeIdentifier: contentType.identifier, fileOptions: [], visibility: .all
     ) { completion in
-        // NSItemProvider completion blocks are callable from any thread.
-        nonisolated(unsafe) let complete = completion
         Task.detached {
             if let url = await downloadMediaFile(path: path, connection: connection) {
-                complete(mediaHandoffCopy(of: url), false, nil)
+                completion(mediaHandoffCopy(of: url), false, nil)
             } else {
-                complete(nil, false, CocoaError(.fileNoSuchFile))
+                completion(nil, false, CocoaError(.fileNoSuchFile))
             }
         }
         return nil

@@ -189,7 +189,7 @@ final class TopicSummaryService {
                       Set(response.content.sourceMessageIds).isSubset(of: allowedIds)
                 else { throw SummaryError.invalidOutput }
                 return text
-            } catch LanguageModelSession.GenerationError.exceededContextWindowSize where attempt == 0 {
+            } catch LanguageModelError.contextSizeExceeded where attempt == 0 {
                 continue
             }
         }
