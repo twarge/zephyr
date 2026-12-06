@@ -47,10 +47,9 @@ Non-goals (initially)
 
 ## 3. Platform requirements
 
-- macOS 26, iOS/iPadOS 26 and visionOS 26 or later from one multiplatform target, plus a
-  tvOS 18+ read-only monitor app (developed on macOS 27 / Xcode 27; deployment target 26
-  keeps one prior major release covered while allowing the current design language and
-  SwiftUI APIs).
+- macOS 27, iOS/iPadOS 27 and visionOS 27 or later from one multiplatform target, plus a
+  tvOS 27+ read-only monitor app (developed on macOS 27 / Xcode 27; every platform's
+  deployment target is 27.0, so there are no availability checks for older releases).
 - Swift 6.x with strict concurrency. SwiftUI app lifecycle.
 - Distribution: App Store Connect (TestFlight / App Store) for iOS and macOS via CI;
   visionOS upload not yet set up.

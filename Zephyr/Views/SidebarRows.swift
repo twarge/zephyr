@@ -673,33 +673,12 @@ private extension View {
     }
 }
 
-/// Sidebar row clicks. Double-click opens the entry standalone in a new
-/// window. On macOS 26 that recognizer swallows a single click landing on
-/// the row's label, icon, or badge — the List only sees clicks that miss
-/// it, on the trailing Spacer — so a one-click gesture selects the row
-/// itself. macOS 27 forwards the click to the List; the fallback stays off.
+/// Sidebar row clicks: double-click opens the entry standalone in a new
+/// window. A single click reaches the List, which selects the row.
 struct SidebarRowClicks: ViewModifier {
-    let destination: Destination
-    @Binding var selection: Destination?
     let detach: () -> Void
 
-    /// macOS 26 and earlier. iOS delivers the tap to the List regardless.
-    private static let clickSelects: Bool = {
-        if #available(macOS 27, *) { return false }
-        return true
-    }()
-
-    @ViewBuilder
     func body(content: Content) -> some View {
-        let detachable = content
-            .simultaneousGesture(TapGesture(count: 2).onEnded { detach() })
-        if Self.clickSelects {
-            // Low priority: a click on a control inside the row (the
-            // channel's disclosure chevron) stays with the control
-            // instead of also selecting the row.
-            detachable.gesture(TapGesture().onEnded { selection = destination })
-        } else {
-            detachable
-        }
+        content.simultaneousGesture(TapGesture(count: 2).onEnded { detach() })
     }
 }

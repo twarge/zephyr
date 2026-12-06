@@ -83,10 +83,9 @@ struct SidebarView: View {
     }
 
     /// Row click handling: double-click opens the entry standalone in a
-    /// new window; on macOS 26 a single click also selects it (see
-    /// SidebarRowClicks).
+    /// new window.
     private func rowClicks(_ destination: Destination) -> SidebarRowClicks {
-        SidebarRowClicks(destination: destination, selection: $selection) {
+        SidebarRowClicks {
             DetachWindowTip().invalidate(reason: .actionPerformed)
             openWindow(
                 value: DetachedWindow(accountId: store.accountId, destination: destination))

@@ -31,9 +31,9 @@ and highlight their target. Sign-in supports SSO (Google/GitHub/SAML) via
 the mobile web-auth flow, plus password and manual API key. Topics can be
 muted/followed, polls and to-do lists are interactive, GIFs animate, and a
 Format menu (⌘B/⌘I/⌘K) wraps compose selections in markdown. The Xcode target is multiplatform — the same
-scheme builds and runs on macOS 26+, iOS/iPadOS 26+ and visionOS 26+; AppKit-specific
+scheme builds and runs on macOS 27+, iOS/iPadOS 27+ and visionOS 27+; AppKit-specific
 behavior (Quick Look, popover search, Settings scene, dock badge) is gated behind
-a small `Platform` shim. A separate `ZephyrTV` scheme builds the tvOS 18+ monitor.
+a small `Platform` shim. A separate `ZephyrTV` scheme builds the tvOS 27+ monitor.
 Share and widget extensions ship on macOS and iOS. Preferences that describe
 the person rather than the device (badge policy, sounds, sidebar order, send
 key) sync between devices through iCloud's key-value store
@@ -85,7 +85,7 @@ history limits.
 
 ## Ground rules
 
-- Platforms: macOS 26+, iOS/iPadOS 26+, visionOS 26+ (tvOS 18+ for the monitor app), Swift 6.x, SwiftUI-first (AppKit interop only where measured needs demand it).
+- Platforms: macOS 27+, iOS/iPadOS 27+, visionOS 27+ (tvOS 27+ for the monitor app), Swift 6.x, SwiftUI-first (AppKit interop only where measured needs demand it).
 - Servers: Zulip Server 9.0+ (API feature level 277+), matching zulip-flutter's floor.
 - License: [Apache-2.0](LICENSE) — matching the entire Zulip ecosystem (server, flutter,
   mobile, desktop are all Apache-2.0), so adapting or porting their code is license-clean
