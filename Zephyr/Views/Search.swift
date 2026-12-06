@@ -356,10 +356,6 @@ struct SearchReturnCapture: View {
     }
 }
 
-/// Confined to the main actor in practice (all access is @MainActor; the key
-/// monitor fires on the main thread and hops via assumeIsolated).
-extension SidebarSearchModel: @unchecked Sendable {}
-
 /// A full search: token filters plus free text (the server's full-text
 /// `search` operator).
 nonisolated struct SearchQuery: Hashable, Codable {

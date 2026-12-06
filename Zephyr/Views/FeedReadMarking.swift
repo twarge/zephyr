@@ -1,4 +1,3 @@
-import Combine
 import SwiftUI
 import ZulipAPI
 import ZulipModel
@@ -179,11 +178,13 @@ private struct ReaderPresence: ViewModifier {
                 onChange(isPresent, false)
             }
             #if os(macOS)
-            .onReceive(ScreenAwayReason.events) { reason, isAway in
-                if isAway {
-                    screenAway.insert(reason)
-                } else {
-                    screenAway.remove(reason)
+            .task {
+                for await (reason, isAway) in ScreenAwayReason.events() {
+                    if isAway {
+                        screenAway.insert(reason)
+                    } else {
+                        screenAway.remove(reason)
+                    }
                 }
             }
             #endif
@@ -209,10 +210,13 @@ struct ArrivalPresence: ViewModifier {
 #if os(macOS)
 /// The ways a Mac's screen stops being watched without any window losing
 /// focus. Tracked separately: displays wake before the session unlocks.
-private enum ScreenAwayReason: Hashable {
+nonisolated private enum ScreenAwayReason: Hashable {
     case displaysAsleep, sessionLocked, sessionSwitchedOut
 
-    static let events: AnyPublisher<(ScreenAwayReason, Bool), Never> = {
+    /// Each change as (reason, now away), until the caller stops
+    /// iterating. The posting thread isn't promised; the stream carries
+    /// the change to whichever actor iterates it.
+    static func events() -> AsyncStream<(ScreenAwayReason, Bool)> {
         let workspace = NSWorkspace.shared.notificationCenter
         let distributed = DistributedNotificationCenter.default()
         let sources: [(NotificationCenter, Notification.Name, ScreenAwayReason, Bool)] = [
@@ -223,15 +227,21 @@ private enum ScreenAwayReason: Hashable {
             (distributed, Notification.Name("com.apple.screenIsLocked"), .sessionLocked, true),
             (distributed, Notification.Name("com.apple.screenIsUnlocked"), .sessionLocked, false),
         ]
-        // Hop to main before any closure runs: these closures are
-        // main-actor isolated, and the posting thread isn't promised.
-        return Publishers.MergeMany(sources.map { center, name, reason, isAway in
-            center.publisher(for: name)
-                .receive(on: DispatchQueue.main)
-                .map { _ in (reason, isAway) }
-        })
-        .eraseToAnyPublisher()
-    }()
+        let (stream, continuation) = AsyncStream.makeStream(of: (ScreenAwayReason, Bool).self)
+        let listening = Task {
+            await withDiscardingTaskGroup { group in
+                for (center, name, reason, isAway) in sources {
+                    group.addTask {
+                        for await _ in center.notifications(named: name) {
+                            continuation.yield((reason, isAway))
+                        }
+                    }
+                }
+            }
+        }
+        continuation.onTermination = { _ in listening.cancel() }
+        return stream
+    }
 }
 #else
 private enum ScreenAwayReason: Hashable {}

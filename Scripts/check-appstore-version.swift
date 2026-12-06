@@ -67,7 +67,8 @@ let token = "\(signingInput).\(base64URL(signature.rawRepresentation))"
 
 // MARK: - API helpers
 
-func fetchJSON(_ urlString: String) -> [String: Any] {
+@MainActor
+func fetchJSON(_ urlString: String) async -> [String: Any] {
     guard let url = URL(string: urlString) else {
         fail("bad URL \(urlString)")
     }
@@ -75,50 +76,34 @@ func fetchJSON(_ urlString: String) -> [String: Any] {
     var request = URLRequest(url: url)
     request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
-    let semaphore = DispatchSemaphore(value: 0)
-    nonisolated(unsafe) var result: Result<[String: Any], Error> = .failure(URLError(.unknown))
-
-    URLSession.shared.dataTask(with: request) { data, response, error in
-        defer { semaphore.signal() }
-        if let error {
-            result = .failure(error)
-            return
-        }
-        guard let http = response as? HTTPURLResponse, let data else {
-            result = .failure(URLError(.badServerResponse))
-            return
-        }
-        guard (200..<300).contains(http.statusCode) else {
-            let body = String(data: data, encoding: .utf8) ?? ""
-            result = .failure(NSError(domain: "asc", code: http.statusCode, userInfo: [
-                NSLocalizedDescriptionKey: "HTTP \(http.statusCode) from \(urlString): \(body.prefix(400))"
-            ]))
-            return
-        }
-        guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
-            result = .failure(URLError(.cannotParseResponse))
-            return
-        }
-        result = .success(object)
-    }.resume()
-    semaphore.wait()
-
-    switch result {
-    case .success(let object):
-        return object
-    case .failure(let error):
+    let data: Data
+    let response: URLResponse
+    do {
+        (data, response) = try await URLSession.shared.data(for: request)
+    } catch {
         fail("App Store Connect request failed: \(error.localizedDescription)")
     }
+    guard let http = response as? HTTPURLResponse else {
+        fail("App Store Connect request failed: \(URLError(.badServerResponse).localizedDescription)")
+    }
+    guard (200..<300).contains(http.statusCode) else {
+        let body = String(data: data, encoding: .utf8) ?? ""
+        fail("App Store Connect request failed: HTTP \(http.statusCode) from \(urlString): \(body.prefix(400))")
+    }
+    guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+        fail("App Store Connect request failed: \(URLError(.cannotParseResponse).localizedDescription)")
+    }
+    return object
 }
 
 // MARK: - Look up the app, then its versions for this platform
 
-let appsResponse = fetchJSON("https://api.appstoreconnect.apple.com/v1/apps?filter[bundleId]=\(bundleID)")
+let appsResponse = await fetchJSON("https://api.appstoreconnect.apple.com/v1/apps?filter[bundleId]=\(bundleID)")
 guard let apps = appsResponse["data"] as? [[String: Any]], let appID = apps.first?["id"] as? String else {
     fail("no App Store Connect app found for bundle id \(bundleID)")
 }
 
-let versionsResponse = fetchJSON(
+let versionsResponse = await fetchJSON(
     "https://api.appstoreconnect.apple.com/v1/apps/\(appID)/appStoreVersions?filter[platform]=\(platform)&limit=200"
 )
 let versions = (versionsResponse["data"] as? [[String: Any]]) ?? []

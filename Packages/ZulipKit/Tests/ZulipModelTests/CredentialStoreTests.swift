@@ -104,20 +104,36 @@ struct CredentialStoreTests {
 /// picks one keychain, and a query WITHOUT the key reaches both for reads,
 /// updates and deletes (only an add defaults to the file-based one).
 /// Single-account, which is all the tests need.
-private final class FakeKeychain: KeychainBackend, @unchecked Sendable {
+private final class FakeKeychain: KeychainBackend {
     private enum Slot { case modern, legacy }
 
-    private let lock = NSLock()
-    private var items: [Slot: String] = [:]
-    var missingEntitlement = false
-    var failModernAdd: OSStatus?
-    var failLegacyDelete: OSStatus?
+    private struct State {
+        var items: [Slot: String] = [:]
+        var missingEntitlement = false
+        var failModernAdd: OSStatus?
+        var failLegacyDelete: OSStatus?
+    }
 
-    var modern: [String] { lock.withLock { items[.modern].map { [$0] } ?? [] } }
-    var legacy: [String] { lock.withLock { items[.legacy].map { [$0] } ?? [] } }
+    private let state = Mutex(State())
 
-    func seed(legacy value: String) { lock.withLock { items[.legacy] = value } }
-    func seed(modern value: String) { lock.withLock { items[.modern] = value } }
+    var missingEntitlement: Bool {
+        get { state.withLock { $0.missingEntitlement } }
+        set { state.withLock { $0.missingEntitlement = newValue } }
+    }
+    var failModernAdd: OSStatus? {
+        get { state.withLock { $0.failModernAdd } }
+        set { state.withLock { $0.failModernAdd = newValue } }
+    }
+    var failLegacyDelete: OSStatus? {
+        get { state.withLock { $0.failLegacyDelete } }
+        set { state.withLock { $0.failLegacyDelete = newValue } }
+    }
+
+    var modern: [String] { state.withLock { $0.items[.modern].map { [$0] } ?? [] } }
+    var legacy: [String] { state.withLock { $0.items[.legacy].map { [$0] } ?? [] } }
+
+    func seed(legacy value: String) { state.withLock { $0.items[.legacy] = value } }
+    func seed(modern value: String) { state.withLock { $0.items[.modern] = value } }
 
     func store() -> KeychainCredentialStore {
         KeychainCredentialStore(service: "test", backend: self, usesDataProtectionMigration: true)
@@ -127,14 +143,15 @@ private final class FakeKeychain: KeychainBackend, @unchecked Sendable {
     /// error when it asks for the data-protection one alone and can't have
     /// it (asked for both, that half is skipped — as SecItem does).
     private func slots(_ query: [String: Any]) -> Result<[Slot], KeychainError> {
+        let missingEntitlement = missingEntitlement
         switch query[kSecUseDataProtectionKeychain as String] as? Bool {
         case true?:
-            missingEntitlement
+            return missingEntitlement
                 ? .failure(KeychainError(status: errSecMissingEntitlement)) : .success([.modern])
         case false?:
-            .success([.legacy])
+            return .success([.legacy])
         case nil:
-            .success(missingEntitlement ? [.legacy] : [.modern, .legacy])
+            return .success(missingEntitlement ? [.legacy] : [.modern, .legacy])
         }
     }
 
@@ -143,8 +160,8 @@ private final class FakeKeychain: KeychainBackend, @unchecked Sendable {
         case .failure(let error):
             return (error.status, nil)
         case .success(let slots):
-            return lock.withLock {
-                slots.lazy.compactMap { self.items[$0] }.first
+            return state.withLock { state in
+                slots.compactMap { state.items[$0] }.first
                     .map { (errSecSuccess, Data($0.utf8)) } ?? (errSecItemNotFound, nil)
             }
         }
@@ -152,13 +169,13 @@ private final class FakeKeychain: KeychainBackend, @unchecked Sendable {
 
     func add(_ attributes: [String: Any]) -> OSStatus {
         let modern = attributes[kSecUseDataProtectionKeychain as String] as? Bool == true
-        if modern && missingEntitlement { return errSecMissingEntitlement }
-        if modern, let failModernAdd { return failModernAdd }
         let slot: Slot = modern ? .modern : .legacy
         let value = String(decoding: attributes[kSecValueData as String] as! Data, as: UTF8.self)
-        return lock.withLock {
-            if items[slot] != nil { return errSecDuplicateItem }
-            items[slot] = value
+        return state.withLock { state in
+            if modern && state.missingEntitlement { return errSecMissingEntitlement }
+            if modern, let failModernAdd = state.failModernAdd { return failModernAdd }
+            if state.items[slot] != nil { return errSecDuplicateItem }
+            state.items[slot] = value
             return errSecSuccess
         }
     }
@@ -169,9 +186,9 @@ private final class FakeKeychain: KeychainBackend, @unchecked Sendable {
         case .failure(let error):
             return error.status
         case .success(let slots):
-            return lock.withLock {
-                let present = slots.filter { items[$0] != nil }
-                for slot in present { items[slot] = value }
+            return state.withLock { state in
+                let present = slots.filter { state.items[$0] != nil }
+                for slot in present { state.items[slot] = value }
                 return present.isEmpty ? errSecItemNotFound : errSecSuccess
             }
         }
@@ -182,9 +199,11 @@ private final class FakeKeychain: KeychainBackend, @unchecked Sendable {
         case .failure(let error):
             return error.status
         case .success(let slots):
-            if slots.contains(.legacy), let failLegacyDelete { return failLegacyDelete }
-            return lock.withLock {
-                let removed = slots.filter { items.removeValue(forKey: $0) != nil }
+            return state.withLock { state in
+                if slots.contains(.legacy), let failLegacyDelete = state.failLegacyDelete {
+                    return failLegacyDelete
+                }
+                let removed = slots.filter { state.items.removeValue(forKey: $0) != nil }
                 return removed.isEmpty ? errSecItemNotFound : errSecSuccess
             }
         }

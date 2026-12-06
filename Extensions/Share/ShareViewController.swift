@@ -1,4 +1,5 @@
 import SwiftUI
+import Synchronization
 import UniformTypeIdentifiers
 
 // The share extension is deliberately thin: it never talks to Zulip. It
@@ -128,20 +129,23 @@ private struct ShareConfirmation: View {
     }
 }
 
-/// Thread-safe accumulator for the provider callbacks (they arrive on
-/// arbitrary queues).
-private final class ShareCollector: @unchecked Sendable {
-    private let lock = NSLock()
-    private var textParts: [String] = []
-    private var fileCount = 0
-    private var failureNames: [String] = []
+/// Accumulator for the provider callbacks (they arrive on arbitrary
+/// queues); all state is behind one lock.
+private final class ShareCollector: Sendable {
+    private struct Contents {
+        var textParts: [String] = []
+        var fileCount = 0
+        var failureNames: [String] = []
+    }
+
+    private let contents = Mutex(Contents())
 
     func add(text: String) {
-        lock.withLock { textParts.append(text) }
+        contents.withLock { $0.textParts.append(text) }
     }
 
     func fail(_ name: String) {
-        lock.withLock { failureNames.append(name) }
+        contents.withLock { $0.failureNames.append(name) }
     }
 
     /// Copies (or, for a package/folder, zips) `url` into the item
@@ -153,17 +157,19 @@ private final class ShareCollector: @unchecked Sendable {
         var copyError: Error?
         let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
         let copy = { (from: URL) in
-            self.lock.lock()
-            defer { self.lock.unlock() }
-            var destination = directory.appendingPathComponent(name)
-            if FileManager.default.fileExists(atPath: destination.path) {
-                destination = directory.appendingPathComponent("\(UUID().uuidString.prefix(6))-\(name)")
-            }
-            do {
-                try FileManager.default.copyItem(at: from, to: destination)
-                self.fileCount += 1
-            } catch {
-                copyError = error
+            // Held across the copy so two items with one name can't both
+            // pick the same unused destination.
+            self.contents.withLock { contents in
+                var destination = directory.appendingPathComponent(name)
+                if FileManager.default.fileExists(atPath: destination.path) {
+                    destination = directory.appendingPathComponent("\(UUID().uuidString.prefix(6))-\(name)")
+                }
+                do {
+                    try FileManager.default.copyItem(at: from, to: destination)
+                    contents.fileCount += 1
+                } catch {
+                    copyError = error
+                }
             }
         }
         if isDirectory {
@@ -184,9 +190,9 @@ private final class ShareCollector: @unchecked Sendable {
     }
 
     var outcome: (text: String?, hasFiles: Bool, failures: [String]) {
-        lock.withLock {
-            (textParts.isEmpty ? nil : textParts.joined(separator: "\n"),
-             fileCount > 0, failureNames)
+        contents.withLock {
+            ($0.textParts.isEmpty ? nil : $0.textParts.joined(separator: "\n"),
+             $0.fileCount > 0, $0.failureNames)
         }
     }
 }
@@ -243,8 +249,8 @@ enum ShareIngest {
                 } else if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
                     // Only a file URL on offer (e.g. a Finder folder).
                     group.enter()
-                    provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier) { item, _ in
-                        if let url = fileURL(from: item) {
+                    _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                        if let url, url.isFileURL {
                             let scoped = url.startAccessingSecurityScopedResource()
                             collector.copyFile(from: url, named: url.lastPathComponent, into: directory)
                             if scoped { url.stopAccessingSecurityScopedResource() }
@@ -313,12 +319,5 @@ enum ShareIngest {
         if hasExtension { return suggested }
         let ext = type.preferredFilenameExtension ?? url.pathExtension
         return ext.isEmpty ? suggested : "\(suggested).\(ext)"
-    }
-
-    /// loadItem's file-URL payload arrives as a URL or its data form.
-    private static func fileURL(from item: NSSecureCoding?) -> URL? {
-        if let url = item as? URL { return url }
-        if let data = item as? Data { return URL(dataRepresentation: data, relativeTo: nil) }
-        return nil
     }
 }
