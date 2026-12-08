@@ -208,8 +208,10 @@ struct MessageRow: View {
                 // too, and its report wins (the router arbitrates).
                 keys.reportModifierClick(
                     message: message.id, command: flags.contains(.command))
+                keys.pointerSelectedId = message.id
             } else {
                 keys.selectedMessageId = message.id
+                keys.pointerSelectedId = message.id
                 // A tap on an attachment also lands here (simultaneous,
                 // in unspecified order); that tap's media selection must
                 // survive — any other row tap drops a stale one.
@@ -219,6 +221,7 @@ struct MessageRow: View {
             }
             #else
             keys.selectedMessageId = message.id
+            keys.pointerSelectedId = message.id
             if !keys.mediaTapInFlight {
                 keys.clearMediaSelection()
             }

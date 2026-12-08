@@ -227,10 +227,57 @@ Navigating back to a recent conversation is instant: the app layer parks the las
 Parked models stay registered with their store's event fan-out, so they absorb live
 events while hidden; views are never parked, keeping read-marking and keyboard routing
 exclusive to the visible feed. A store replacement (queue rebuild) invalidates entries by
-identity. The viewport restores exactly: the feed continuously records the bottom-most
-visible row and its bottom edge's viewport fraction (at the bottom it records sticky
-bottom instead), and a warm reopen re-anchors on that row pre-layout, then settles the
-exact offset through the row's edge sentinel — no marker nudge, no animation.
+identity. The viewport restores exactly: after every layout pass the feed records a row
+on screen and where it sits (at the bottom it records sticky bottom instead), and a
+warm reopen opens on that row pre-layout, then places it exactly — no marker nudge, no
+animation. Inside a post taller than the window no row edge is on screen, so the post
+itself is recorded, by the unit anchor that puts it back.
+
+**One owner: `FeedScroller`.** The feed's scroll position is owned by one object. The
+feed (`MessageFeedList`) says what it wants — open here, follow this arrival, land on
+that message, reveal the selection — and draws from three things the scroller
+publishes: the position binding, whether the viewport is at the feed's end, and
+whether hit testing is paused. It holds no scroll state of its own.
+
+- **Placements.** Every programmatic move is a placement: a target (`end`, `marker`,
+  `message`, `parked` row, `reveal`) that is asserted and then checked against the
+  rows' live frames until it is where it belongs. One at a time — a new placement
+  replaces the one in flight — and the reader taking the scroll ends it on the spot.
+  Nothing waits a fixed delay and hopes layout has settled. An open is a placement
+  that *holds*: checked for 1.5 s rather than until it first lands, because the
+  window's own opening layout moves the viewport a pass late.
+- **Frames, not estimates.** A lazy stack's content size is an estimate — the realized
+  rows' average height times the row count — and one post taller than the window
+  throws it off by thousands of points. So where the viewport stands is read from the
+  frames its realized rows report (`FeedViewport`), after each layout pass: whether it
+  shows the feed's end (the end sentinel's frame; arrivals are followed and read only
+  there), and which row a reopen returns to. Frames a recycled row left behind are
+  dropped: rows run down the feed in id order, so two frames out of that order can't
+  both be true, and the newer report stands.
+- **Exact moves go through rows.** A realized row is placed by the unit anchor its
+  real height gives (`FeedViewport.unitAnchor`), which need not lie in 0…1 — that is
+  how a post taller than the window is put back mid-read. The position binding only
+  makes coarse moves, to rows whose height isn't known yet, and always before the
+  exact one: a binding change is itself a move, and made in the same turn it lands
+  last and undoes it.
+- **The end is reached by way of the newest message.** Bound to the end sentinel, a
+  layout whose viewport takes in the tail of a tall post beside a few short rows
+  lands in space that realizes nothing; bound to the row above it, the same layout
+  comes out right. The sentinel is then one proxy step further, and the binding is
+  never pointed at it.
+- **When a jump misses.** A coarse move lands by estimates, so it can leave its target
+  unrealized. The way out is away and back: the binding goes to the realized row
+  farthest from the target, and the jump back, computed from there, lands; failing
+  that, a step from the nearest realized row.
+- **Rescues (macOS).** At rest past the feed's end, or showing no rows at all, is
+  never somewhere a reader scrolled to: the scroller goes back to the parked
+  position, or to the open it still owes.
+
+The scroller depends on nothing but SwiftUI, so it is checked outside the app:
+`make scroll-check` compiles it with a synthetic feed, drives it with real wheel
+events in a small window, and checks where the viewport ends up — tall posts at every
+distance from the end, opens on messages and markers, restores, arrivals, a window
+replaced under the open feed.
 
 ## 7. Auth and accounts
 

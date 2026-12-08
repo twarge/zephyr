@@ -1,32 +1,6 @@
 import Foundation
 import ZulipModel
 
-/// Where a parked feed's viewport sat when the user navigated away.
-enum FeedScrollPosition {
-    /// Sticky bottom: restore shows the newest messages, exactly as a
-    /// live feed at the bottom would. `newestId` is the window's newest
-    /// message at park time — a reopen compares it against the unreads
-    /// to tell whether anything arrived while parked (and, if so, opens
-    /// at the first arrival instead of the physical bottom).
-    case bottom(newestId: Int?)
-    /// Mid-history: the bottom-most visible row and the viewport-height
-    /// fraction its bottom edge sat at — enough to reproduce the exact
-    /// offset via the row's edge sentinel, independent of lazy-layout
-    /// height estimates. `anchorY` is the unit anchor that lands the row
-    /// itself there (its top over viewport-minus-row height): the scroll
-    /// binding takes rows, not their sentinels, so the reopen's first
-    /// layout uses it to open where the settle pass would end.
-    case row(id: Int, fraction: CGFloat, anchorY: CGFloat)
-}
-
-/// A reference box the feed updates on every scroll tick (never observed
-/// state — frames change per frame and must not re-render the feed),
-/// parked in `FeedWarmCache` beside the model it describes.
-@MainActor
-final class FeedScrollMemory {
-    var position: FeedScrollPosition?
-}
-
 /// The last few transcripts' view-models, kept alive after navigation away
 /// so returning to a recent conversation renders instantly instead of
 /// spinning through a refetch. A parked pair is the expensive part of a

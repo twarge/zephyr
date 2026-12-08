@@ -84,10 +84,16 @@ struct TranscriptView: View {
     var body: some View {
         Group {
             if let model, model.didInitialFetch {
+                // Keyed by model: a window replaced for a link's target
+                // (or by a store swap) opens afresh, anchored before its
+                // first layout, instead of being re-aimed under a live
+                // scroll view.
                 MessageFeedList(
                     store: store, model: model, cache: cache,
                     marksArrivalsRead: true,
-                    scrollMemory: scrollMemory)
+                    scrollMemory: scrollMemory,
+                    linkTarget: keys.highlightMessageId)
+                    .id(model.id)
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

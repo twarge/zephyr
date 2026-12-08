@@ -10,6 +10,7 @@ struct ChannelFeedView: View {
     /// The window, for per-window scroll memory (FeedWarmCache).
     let scene: FeedWarmCache.Scene
 
+    @Environment(KeyboardRouter.self) private var keys
     @State private var model: MessageListModel?
     @State private var cache = MessageContentCache()
     @State private var scrollMemory = FeedScrollMemory()
@@ -49,7 +50,10 @@ struct ChannelFeedView: View {
                     // Only messages actually scrolled into view are marked
                     // read — opening the channel doesn't clear its backlog.
                     marksReadOnView: true,
-                    scrollMemory: scrollMemory)
+                    scrollMemory: scrollMemory,
+                    linkTarget: keys.highlightMessageId)
+                    // Keyed by model: see TranscriptView.
+                    .id(model.id)
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

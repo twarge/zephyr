@@ -54,12 +54,20 @@ final class KeyboardRouter {
         get { anchorMessageId }
         set {
             anchorMessageId = newValue
+            pointerSelectedId = nil
             selectedMessageIds = newValue.map { [$0] } ?? []
             extensionTip = nil
             dropStaleActionRequest()
             updateHasSelection()
         }
     }
+
+    /// The message a click or tap just selected, set by its row after the
+    /// selection (any other selection write clears it). The feed scrolls
+    /// a new selection into view, but a row picked with the pointer is
+    /// already under it: a post taller than the window stays where it is
+    /// being read instead of jumping to its first line.
+    @ObservationIgnored var pointerSelectedId: Int?
 
     /// Whether a message or attachment is selected — its own property,
     /// written on edges only, so views that care only about "anything
@@ -140,6 +148,7 @@ final class KeyboardRouter {
               let anchorIndex = ids.firstIndex(of: anchor)
         else { return moveSelection(delta) }
         clearMediaSelection()
+        pointerSelectedId = nil
         let tipIndex = extensionTip.flatMap { ids.firstIndex(of: $0) } ?? anchorIndex
         let newIndex = min(max(tipIndex + delta, 0), ids.count - 1)
         extensionTip = ids[newIndex]

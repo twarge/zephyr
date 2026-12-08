@@ -105,7 +105,10 @@ struct NarrowFeedView: View {
                         },
                         showsConversationJump: showsConversationJump,
                         marksReadOnView: isCombinedFeed,
-                        scrollMemory: scrollMemory)
+                        scrollMemory: scrollMemory,
+                        linkTarget: keys.highlightMessageId)
+                        // Keyed by model: see TranscriptView.
+                        .id(model.id)
                 }
             } else {
                 ProgressView()

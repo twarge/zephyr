@@ -41,7 +41,7 @@ extension MessageFeedList {
     func readerWentAway() {
         pendingReads.flushTask?.cancel()
         pendingReads.ids = []
-        awayAtBottom = nearBottom ? (model.messages.last?.id, .now) : nil
+        awayAtBottom = scroller.nearBottom ? (model.messages.last?.id, .now) : nil
     }
 
     /// The reader is back. Arrivals the feed followed while they were
@@ -56,7 +56,22 @@ extension MessageFeedList {
               let unreadId = model.firstUnreadId(after: away.newestId)
         else { return false }
         model.reaimUnreadMarker(to: unreadId)
-        returnReaimNonce &+= 1
+        openingMarkerId = model.firstUnreadMarkerId
+        // Open there, like a fresh open — upper quarter, with the unreads
+        // below it.
+        scroller.place(.marker(row: unreadId), animated: true)
+        // A short run of arrivals leaves the viewport where it was
+        // (already at the end) — no visibility change will report those
+        // rows, so note them once the move has landed.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(450))
+            for (id, frame) in scroller.rows
+            where frame.maxY > 0 && frame.minY < scroller.viewportHeight {
+                if let message = model.messages.first(where: { $0.id == id }) {
+                    noteSeen(message)
+                }
+            }
+        }
         return true
     }
 
@@ -78,7 +93,7 @@ extension MessageFeedList {
     /// present, read marking not paused, and the feed at the bottom.
     func flushArrivalReads() {
         guard marksArrivalsRead, !arrivalReads.ids.isEmpty, arrivalReads.readerPresent,
-              !keys.readMarkingPaused, nearBottom
+              !keys.readMarkingPaused, scroller.nearBottom
         else { return }
         let ids = arrivalReads.ids.sorted()
         arrivalReads.ids = []

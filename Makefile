@@ -9,9 +9,10 @@
 #   make vision     visionOS build (simulator)
 #   make run        build and launch the Mac app
 #   make perf       run the Mac app in the foreground with perf logging
+#   make scroll-check   drive the feed's scroll controller in a small window
 #   make clean
 
-.PHONY: all test mac mac-release ios ios-device tv vision run perf clean preclean
+.PHONY: all test mac mac-release ios ios-device tv vision run perf scroll-check clean preclean
 
 all: test mac ios tv vision
 
@@ -76,6 +77,18 @@ perf: mac
 	@"$$(xcodebuild -project Zephyr.xcodeproj -scheme Zephyr \
 	  -destination 'platform=macOS' -showBuildSettings build 2>/dev/null \
 	  | awk -F' = ' '/ BUILT_PRODUCTS_DIR/{print $$2; exit}')/Zephyr.app/Contents/MacOS/Zephyr" -perfLog YES
+
+# The feed's scroll controller, checked outside the app against a
+# synthetic feed and real wheel events (Scripts/feed-scroll-check.swift).
+# Opens a window on the main screen. ARGS narrows it to one section, or
+# adds -trace.
+scroll-check:
+	@mkdir -p .build
+	xcrun swiftc -parse-as-library -swift-version 5 \
+	  Scripts/feed-scroll-check.swift \
+	  Zephyr/Views/FeedScroller.swift Zephyr/Views/FeedViewport.swift \
+	  -o .build/feed-scroll-check
+	@.build/feed-scroll-check $(ARGS)
 
 clean:
 	xcodebuild -project Zephyr.xcodeproj -scheme Zephyr -quiet clean || true
