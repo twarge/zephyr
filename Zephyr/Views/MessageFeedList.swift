@@ -125,8 +125,8 @@ struct MessageFeedList: View {
         self.useMatchHighlights = useMatchHighlights
         self.onHeaderTap = onHeaderTap
         self.showsConversationJump = showsConversationJump
-        self.marksArrivalsRead = marksArrivalsRead
-        self.marksReadOnView = marksReadOnView
+        self.marksArrivalsRead = marksArrivalsRead && !ScreenshotMode.isOn
+        self.marksReadOnView = marksReadOnView && !ScreenshotMode.isOn
         self.scrollMemory = scrollMemory
         self.linkTarget = linkTarget
         // Where the feed opens — decided here, because the scroller must

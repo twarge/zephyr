@@ -154,10 +154,17 @@ struct MainSplitView: View {
         _selectedAccount = selectedAccount
         _search = State(initialValue: SidebarSearchModel(store: store))
         _selection = State(
-            initialValue: initialSelection ?? AppStateStore.selection(for: store.accountId) ?? .summary)
+            initialValue: initialSelection
+                ?? (ScreenshotMode.isOn
+                    ? ScreenshotMode.destination
+                    : AppStateStore.selection(for: store.accountId) ?? .summary))
         _initialNear = State(initialValue: initialNear)
         _columnVisibility = State(
-            initialValue: startsWithSidebarClosed ? .detailOnly : .automatic)
+            initialValue: startsWithSidebarClosed
+                ? .detailOnly
+                // Screenshots show the sidebar beside the content, an iPad
+                // in portrait too.
+                : ScreenshotMode.isOn ? .all : .automatic)
     }
 
     var body: some View {
@@ -440,6 +447,7 @@ struct MainSplitView: View {
     // happened to be inside.
     private var stageTwo: some View {
         stageOne
+        .screenshotSplitStyle()
         .sheet(item: $newConversation) { mode in
             NewConversationSheet(store: store, selection: $selection, mode: mode)
                 // Its editor registers for ⌘] / ⌘[ list indenting.
@@ -544,7 +552,8 @@ struct MainSplitView: View {
             // A system-restored window resumes at its last destination
             // (fresh windows have no stored state and keep their initial
             // selection).
-            if let data = storedDestination.data(using: .utf8),
+            if !ScreenshotMode.isOn,
+               let data = storedDestination.data(using: .utf8),
                let stored = try? JSONDecoder().decode(StoredWindowState.self, from: data),
                stored.account == store.accountId {
                 selection = stored.destination
@@ -565,6 +574,7 @@ struct MainSplitView: View {
             // A notification click that hopped this window to another
             // server lands here after the account switch.
             consumePendingDestination()
+            ScreenshotMode.apply(selection: $selection, search: search, keys: keys)
         }
         .onDisappear {
             #if os(macOS)
@@ -1065,7 +1075,7 @@ struct MainSplitView: View {
     }
 
     private func checkShareInbox() {
-        guard scenePhase == .active, !model.sharePickerActive else { return }
+        guard scenePhase == .active, !model.sharePickerActive, !ScreenshotMode.isOn else { return }
         #if os(macOS)
         guard keys.hostWindow?.isKeyWindow != false else { return }
         #endif

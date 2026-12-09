@@ -10,9 +10,12 @@
 #   make run        build and launch the Mac app
 #   make perf       run the Mac app in the foreground with perf logging
 #   make scroll-check   drive the feed's scroll controller in a small window
+#   make screenshots  every screenshot README.md shows, light and dark, into
+#                   docs/screenshots (Scripts/screenshots.sh; the Mac shots
+#                   take the screen for a few seconds)
 #   make clean
 
-.PHONY: all test mac mac-release ios ios-device tv vision run perf scroll-check clean preclean
+.PHONY: all test mac mac-release ios ios-device tv vision run perf scroll-check screenshots clean preclean
 
 all: test mac ios tv vision
 
@@ -91,6 +94,11 @@ scroll-check:
 	  Zephyr/Views/FeedPinnedHeader.swift \
 	  -o .build/feed-scroll-check
 	@caffeinate -d -u .build/feed-scroll-check $(ARGS)
+
+# A demo organization in screenshot mode, captured on the iPhone and iPad
+# simulators and then the Mac; see Scripts/screenshots.sh.
+screenshots:
+	Scripts/screenshots.sh --install
 
 clean:
 	xcodebuild -project Zephyr.xcodeproj -scheme Zephyr -quiet clean || true

@@ -56,7 +56,7 @@ nonisolated enum SearchToken: Identifiable, Hashable, Codable {
         case .starred: "Starred"
         case .mentioned: "Mentions"
         case .date(let day):
-            "Around \(day.relativeName() ?? day.start().formatted(date: .abbreviated, time: .omitted))"
+            "Around \(day.relativeName(now: AppClock.now) ?? day.start().formatted(date: .abbreviated, time: .omitted))"
         }
     }
 
@@ -129,7 +129,9 @@ final class SidebarSearchModel {
 
     init(store: PerAccountStore) {
         self.store = store
-        if let data = UserDefaults.standard.data(forKey: Self.recentSearchesKey),
+        if ScreenshotMode.isOn {
+            recentSearches = ScreenshotMode.recentSearches
+        } else if let data = UserDefaults.standard.data(forKey: Self.recentSearchesKey),
            let saved = try? JSONDecoder().decode([SearchQuery].self, from: data) {
             recentSearches = saved
         }
@@ -163,6 +165,7 @@ final class SidebarSearchModel {
     }
 
     private func persistRecents() {
+        guard !ScreenshotMode.isOn else { return }
         if let data = try? JSONEncoder().encode(recentSearches) {
             UserDefaults.standard.set(data, forKey: Self.recentSearchesKey)
         }
@@ -213,8 +216,17 @@ final class SidebarSearchModel {
 
         var seenTopics = Set<String>()
         var topicTokens: [SearchToken] = []
-        outer: for topics in channelTopics.values {
-            for topic in topics
+        // Channels in name order, not the dictionary's: the same text
+        // suggests the same topics, in the same order, however the topic
+        // lists happened to load.
+        let topicsByChannel = channelTopics
+        let channelOrder = topicsByChannel.keys.sorted {
+            (store.subscriptions[$0]?.name ?? "")
+                .localizedCaseInsensitiveCompare(store.subscriptions[$1]?.name ?? "")
+                == .orderedAscending
+        }
+        outer: for streamId in channelOrder {
+            for topic in topicsByChannel[streamId] ?? []
             where TopicName.displayName(topic.name).localizedCaseInsensitiveContains(text) {
                 if seenTopics.insert(topic.name.lowercased()).inserted {
                     topicTokens.append(.topic(topic.name))
@@ -241,7 +253,7 @@ final class SidebarSearchModel {
         // Dates need the server's date anchor (Zulip 12+), and a search
         // takes one (the web treats a second as incompatible).
         if store.supportsDateAnchor, !tokens.contains(where: \.isDate) {
-            result += CalendarDay.suggestions(for: text).map(SearchToken.date)
+            result += CalendarDay.suggestions(for: text, now: AppClock.now).map(SearchToken.date)
         }
         return result.filter { !tokens.contains($0) }
     }

@@ -256,9 +256,7 @@ private struct RecentConversationRow: View {
     private var timeText: some View {
         Group {
             if let timestamp = row.timestamp {
-                Text(
-                    Date(timeIntervalSince1970: TimeInterval(timestamp)),
-                    format: .relative(presentation: .named))
+                Text(AppClock.relative(Date(timeIntervalSince1970: TimeInterval(timestamp))))
             } else {
                 Text("")
             }
