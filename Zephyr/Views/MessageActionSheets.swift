@@ -523,7 +523,7 @@ private struct TopicLinkRow: View {
                         .lineLimit(2)
                     if let sender = row.sender, let timestamp = row.timestamp {
                         let date = Date(timeIntervalSince1970: TimeInterval(timestamp))
-                        Text("\(sender) · \(date, format: .relative(presentation: .named))")
+                        Text("\(sender) · \(AppClock.relative(date))")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)

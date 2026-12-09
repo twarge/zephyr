@@ -49,7 +49,10 @@ struct DetailSearchField: ViewModifier {
             }
         } else {
             searchable(content)
-                .searchToolbarBehavior(.minimize)
+                // The search screenshot shows the field open, with its
+                // suggestions: a minimized one is a button, with no field
+                // to focus.
+                .searchToolbarBehavior(ScreenshotMode.view == .filter ? .automatic : .minimize)
         }
     }
 

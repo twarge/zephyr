@@ -9,6 +9,8 @@ let package = Package(
         .library(name: "ZulipModel", targets: ["ZulipModel"]),
         .library(name: "ZulipContent", targets: ["ZulipContent"]),
         .library(name: "ZulipMath", targets: ["ZulipMath"]),
+        // The canned demo organization behind the app's screenshot mode.
+        .library(name: "ZulipDemo", targets: ["ZulipDemo"]),
         .executable(name: "zulip-harness", targets: ["Harness"]),
     ],
     dependencies: [
@@ -25,8 +27,12 @@ let package = Package(
         .target(name: "ZulipMath", dependencies: ["SwiftMath"]),
         .executableTarget(name: "Harness", dependencies: ["ZulipAPI", "ZulipModel"]),
         .target(name: "ZulipTestSupport", dependencies: ["ZulipAPI"]),
+        .target(
+            name: "ZulipDemo", dependencies: ["ZulipAPI", "ZulipTestSupport"],
+            resources: [.copy("Pictures")]),
         .testTarget(name: "ZulipAPITests", dependencies: ["ZulipAPI", "ZulipTestSupport"]),
-        .testTarget(name: "ZulipModelTests", dependencies: ["ZulipModel", "ZulipTestSupport"]),
+        .testTarget(
+            name: "ZulipModelTests", dependencies: ["ZulipModel", "ZulipTestSupport", "ZulipDemo"]),
         .testTarget(name: "ZulipContentTests", dependencies: ["ZulipContent"]),
         .testTarget(name: "ZulipMathTests", dependencies: ["ZulipMath"]),
     ]

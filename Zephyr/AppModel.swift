@@ -198,15 +198,21 @@ final class AppModel {
 
     init() {
         defer { Self.shared = self }
-        do {
-            global = try GlobalStore(
-                accountsStore: try JSONFileAccountsStore.standard(),
-                credentials: KeychainCredentialStore())
-        } catch {
-            // Unreadable accounts file: start fresh (in-memory never throws).
-            global = try! GlobalStore(
-                accountsStore: InMemoryAccountsStore(),
-                credentials: KeychainCredentialStore())
+        if ScreenshotMode.isOn {
+            // The demo organization, in memory: your accounts, Keychain
+            // and caches are never read.
+            global = ScreenshotMode.makeGlobalStore()
+        } else {
+            do {
+                global = try GlobalStore(
+                    accountsStore: try JSONFileAccountsStore.standard(),
+                    credentials: KeychainCredentialStore())
+            } catch {
+                // Unreadable accounts file: start fresh (in-memory never throws).
+                global = try! GlobalStore(
+                    accountsStore: InMemoryAccountsStore(),
+                    credentials: KeychainCredentialStore())
+            }
         }
         global.eventObserver = { [weak self] accountId, event in
             guard let self else { return }
@@ -294,7 +300,10 @@ final class AppModel {
     }
 
     private func runLaunch() async {
-        UnreadMirror.shared.activate(global: global)
+        // Screenshots stay out of the widgets' App Group.
+        if !ScreenshotMode.isOn {
+            UnreadMirror.shared.activate(global: global)
+        }
         DetachWindowTip.appOpened.sendDonation()
         MediaFileCache.scheduleSweep()
         AvatarLoader.scheduleSweep()
@@ -306,7 +315,10 @@ final class AppModel {
             phase = .needsAccount
             return
         }
-        NotificationManager.shared.setup(appModel: self)
+        // Screenshots never ask for notification permission.
+        if !ScreenshotMode.isOn {
+            NotificationManager.shared.setup(appModel: self)
+        }
         let active = Self.launchAccount(in: accounts) ?? accounts[0]
         DraftStore.shared.migrateLegacy(to: active.id)
         await load(accountId: active.id)

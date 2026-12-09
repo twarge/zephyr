@@ -93,6 +93,7 @@
         { "path": "NotificationManager.swift", "target-membership": [ "Zephyr/compile-sources" ] },
         { "path": "PerfLog.swift", "target-membership": [ "Zephyr/compile-sources" ] },
         { "path": "Platform.swift", "target-membership": [ "Zephyr/compile-sources" ] },
+        { "path": "ScreenshotMode.swift", "target-membership": [ "Zephyr/compile-sources" ] },
         { "path": "SettingsSync.swift", "target-membership": [ "Zephyr/compile-sources" ] },
         { "path": "ShareInboxSignal.swift", "target-membership": [ "Zephyr/compile-sources" ] },
         { "path": "Tips.swift", "target-membership": [ "Zephyr/compile-sources" ] },
@@ -233,6 +234,9 @@
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "product-name": "ZulipContent",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "ZulipDemo",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "product-name": "ZulipMath",

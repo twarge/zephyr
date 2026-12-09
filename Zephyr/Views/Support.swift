@@ -97,10 +97,12 @@ final class AvatarLoader {
     /// The avatar already in memory or on disk — what a row draws on its
     /// first frame, before its task runs.
     func cachedImage(for userId: Int, store: PerAccountStore) -> PlatformImage? {
-        cachedImage(key: avatarKey(for: userId, store: store).key)
+        if let demo = ScreenshotMode.avatar(for: userId) { return demo }
+        return cachedImage(key: avatarKey(for: userId, store: store).key)
     }
 
     func image(for userId: Int, store: PerAccountStore) async -> PlatformImage? {
+        if let demo = ScreenshotMode.avatar(for: userId) { return demo }
         let (key, versioned) = avatarKey(for: userId, store: store)
         if let cached = cachedImage(key: key) {
             if !versioned, refreshed.insert(key).inserted {
@@ -187,7 +189,8 @@ final class AvatarLoader {
 
     /// The realm's square icon (the register snapshot carries its URL).
     func realmIcon(store: PerAccountStore) async -> PlatformImage? {
-        await realmImage(path: store.realmIconUrl, cacheKey: "realm-icon", store: store)
+        if let demo = ScreenshotMode.realmIcon { return demo }
+        return await realmImage(path: store.realmIconUrl, cacheKey: "realm-icon", store: store)
     }
 
     /// The realm's wide organization logo, when uploaded (night variant in
@@ -200,7 +203,8 @@ final class AvatarLoader {
 
     /// The icon as last persisted, for the toolbar's first frame.
     func cachedRealmIcon(store: PerAccountStore) -> PlatformImage? {
-        cachedRealmImage(path: store.realmIconUrl, cacheKey: "realm-icon", store: store)
+        if let demo = ScreenshotMode.realmIcon { return demo }
+        return cachedRealmImage(path: store.realmIconUrl, cacheKey: "realm-icon", store: store)
     }
 
     /// The logo as last persisted, for the toolbar's first frame.
@@ -853,13 +857,15 @@ extension InternalLink {
 /// then dates.
 func daySeparatorLabel(for date: Date) -> String {
     let calendar = Calendar.current
-    if calendar.isDateInToday(date) {
+    let now = AppClock.now
+    if calendar.isDate(date, inSameDayAs: now) {
         return String(localized: "Today")
     }
-    if calendar.isDateInYesterday(date) {
+    if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+       calendar.isDate(date, inSameDayAs: yesterday) {
         return String(localized: "Yesterday")
     }
-    if let weekAgo = calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: .now)),
+    if let weekAgo = calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: now)),
        date >= weekAgo {
         return date.formatted(.dateTime.weekday(.wide))
     }

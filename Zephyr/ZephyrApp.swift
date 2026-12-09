@@ -14,14 +14,20 @@ struct ZephyrApp: App {
     #endif
 
     init() {
+        // Screenshots: the demo organization, a frozen clock, no tips.
+        ScreenshotMode.start()
         // First: the launch's disk reads run while SwiftUI and AppKit set
         // up (the model, made lazily, picks them up).
-        AppModel.prefetchLaunch()
+        if !ScreenshotMode.isOn {
+            AppModel.prefetchLaunch()
+        }
         // One tip per week at most, app-wide: discovery without fatigue.
         try? Tips.configure([.displayFrequency(.weekly)])
         // Preferences made on another device arrive before the first view
         // reads them.
-        SettingsSync.shared.start()
+        if !ScreenshotMode.isOn {
+            SettingsSync.shared.start()
+        }
         PerfLog.startWatchdogIfEnabled()
         PerfLog.mark("app init")
     }
@@ -30,6 +36,7 @@ struct ZephyrApp: App {
         WindowGroup(id: "main") {
             RootView()
                 .environment(model)
+                .screenshotWindow()
                 // UIKit's keyboard-focus halo crashes (stale AttributeGraph
                 // read in SwiftUI's focusEffect getter) when the focused
                 // view is rebuilt in the same transaction the halo moves —

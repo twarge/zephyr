@@ -9,9 +9,12 @@
 #   make vision     visionOS build (simulator)
 #   make run        build and launch the Mac app
 #   make perf       run the Mac app in the foreground with perf logging
+#   make screenshots  every screenshot README.md shows, light and dark, into
+#                   docs/screenshots (Scripts/screenshots.sh; the Mac shots
+#                   take the screen for a few seconds)
 #   make clean
 
-.PHONY: all test mac mac-release ios ios-device tv vision run perf clean preclean
+.PHONY: all test mac mac-release ios ios-device tv vision run perf screenshots clean preclean
 
 all: test mac ios tv vision
 
@@ -76,6 +79,11 @@ perf: mac
 	@"$$(xcodebuild -project Zephyr.xcodeproj -scheme Zephyr \
 	  -destination 'platform=macOS' -showBuildSettings build 2>/dev/null \
 	  | awk -F' = ' '/ BUILT_PRODUCTS_DIR/{print $$2; exit}')/Zephyr.app/Contents/MacOS/Zephyr" -perfLog YES
+
+# A demo organization in screenshot mode, captured on the iPhone and iPad
+# simulators and then the Mac; see Scripts/screenshots.sh.
+screenshots:
+	Scripts/screenshots.sh --install
 
 clean:
 	xcodebuild -project Zephyr.xcodeproj -scheme Zephyr -quiet clean || true

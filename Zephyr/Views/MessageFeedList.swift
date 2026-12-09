@@ -135,8 +135,8 @@ struct MessageFeedList: View {
         self.useMatchHighlights = useMatchHighlights
         self.onHeaderTap = onHeaderTap
         self.showsConversationJump = showsConversationJump
-        self.marksArrivalsRead = marksArrivalsRead
-        self.marksReadOnView = marksReadOnView
+        self.marksArrivalsRead = marksArrivalsRead && !ScreenshotMode.isOn
+        self.marksReadOnView = marksReadOnView && !ScreenshotMode.isOn
         self.scrollMemory = scrollMemory
         // A parked viewport position resumes exactly (a remembered row
         // must still be in the window — paging may have trimmed it).

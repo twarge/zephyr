@@ -1,100 +1,85 @@
-# Zephyr — for Zulip
+# Zephyr
 
-**Zephyr** is a truly native Apple-platform client for [Zulip](https://zulip.com) —
-macOS first, with iOS/iPadOS and visionOS builds from the same target and a
-read-only tvOS channel monitor: a calm two-pane window in the
-spirit of Apple Messages, with the web app's sidebar concepts (channels, folders,
-topics, views) rendered natively. The name honors Zulip's ancestry in MIT's
-Zephyr messaging system — and a zephyr is a soft, fast breeze, which is the feel the app
-aims for. Zephyr is an independent project, not affiliated with the Zulip organization.
+<p style="text-align:center;">
+  <a href="https://apps.apple.com/us/app/zephyr-for-zulip/id6799832919?mt=12">
+    <img class="appstore-badge" alt="Download Zephyr on the App Store" src="https://twarge.com/img/app-store-badge.svg">
+  </a>
+</p>
 
-**Status: feature-complete through M4** (minus scheduled messages, deferred
-deliberately). Everything in M2's messaging core plus: notifications with
-inline reply (DMs + mentions, while running — Zulip has no desktop push), dock badge and
-sounds — Zulip's own, louder for DMs and mentions (configurable in Settings ⌘,),
-multi-account with switching, a channel
-browser with subscribe/unsubscribe and muting, warm launch from a cached snapshot
-("stale → live"), topic moves with propagation, read receipts, and an edit-history
-viewer. Offline-first: warm launch from the cached snapshot, a per-account SQLite
-message store (GRDB) retains full history for offline transcripts, offline
-scrollback, and offline full-text search, drafts and the outbox survive
-relaunch, sends that never reached the server queue and auto-resend on
-reconnect, and reactions/read-state recorded offline replay when the network
-returns (see ARCHITECTURE §9). Full Zulip-style keyboard navigation on both platforms
-(hardware keyboards on iPad/iPhone included): j/k message selection, r reply,
-s/S narrowing, n/p unread navigation, +/\* reactions and stars — press ? for
-the complete map. A Recent Conversations view (t) mirrors the web app's:
-recency-ordered conversations with unread counts and
-include-DMs/unread/participated filters. Conversations open at the first
-unread with a NEW marker and jump-to-latest; message links (/near/) land on
-and highlight their target. Sign-in supports SSO (Google/GitHub/SAML) via
-the mobile web-auth flow, plus password and manual API key. Topics can be
-muted/followed, polls and to-do lists are interactive, GIFs animate, and a
-Format menu (⌘B/⌘I/⌘K) wraps compose selections in markdown. The Xcode target is multiplatform — the same
-scheme builds and runs on macOS 27+, iOS/iPadOS 27+ and visionOS 27+; AppKit-specific
-behavior (Quick Look, popover search, Settings scene, dock badge) is gated behind
-a small `Platform` shim. A separate `ZephyrTV` scheme builds the tvOS 27+ monitor.
-Share and widget extensions ship on macOS and iOS. Preferences that describe
-the person rather than the device (badge policy, sounds, sidebar order, send
-key) sync between devices through iCloud's key-value store
-(`Zephyr/SettingsSync.swift`); the App IDs `com.twarge.zephyr` and
-`com.twarge.zephyr.tv` need the iCloud capability with key-value storage, and
-the tvOS monitor prefills its server and email from the same store. Builds go to App Store Connect
-(TestFlight) for iOS and macOS through `.github/workflows/appstore.yml`.
+Zephyr is a [Zulip](https://zulip.com) client for Mac, iPad, and iPhone. Zulip is a discussion system where conversations are organized by topics.
 
-## Building
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Zephyr-macOS-dark.avif">
+  <img src="docs/screenshots/Zephyr-macOS.avif" alt="Zephyr on macOS">
+</picture>
 
-Open `Zephyr.xcodeproj` and run the `Zephyr` scheme, or from the command line:
+## At home on every device
 
-```bash
-xcodebuild -project Zephyr.xcodeproj -scheme Zephyr build   # the app
-make                                                        # tests + every platform build
-swift test --package-path Packages/ZulipKit                 # package tests
-swift run --package-path Packages/ZulipKit zulip-harness    # headless harness
-```
+Zephyr employs OS features that web apps can't easily access to make interaction smooth. Mac and iPad support multiple windows — open a conversation in its own window, put a different server in each one. Also supports Quick Look for attachments and drag and drop in and out of the app. 
 
-The harness signs in (env vars, or `… zulip-harness login` to fetch a key interactively),
-syncs, prints recent messages, and streams live events until ^C.
+Most of Zulip is here: topics and channels, reactions, polls and to-do lists, message editing and moving, starred messages, reminders that resurface a message when you want it, drafts that sync across devices, muting and following, channel administration, and full-text search with Zulip's search operators. Plus the things a native app should add — a share extension, unread-count widgets, Shortcuts support, and previews rendered by your server so what you send is exactly what they see.
 
-## Why
+<div style="display:flex; flex-wrap:wrap; gap:1em; justify-content:center; margin:1.5em 0;">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Zephyr-iPad-Combined-dark.avif">
+    <img src="docs/screenshots/Zephyr-iPad-Combined.avif" alt="Zephyr on iPad showing the combined feed beside the channel sidebar">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Zephyr-iPad-Channels-dark.avif">
+    <img src="docs/screenshots/Zephyr-iPad-Channels.avif" alt="Zephyr on iPad showing the All Channels browser">
+  </picture>
+</div>
 
-There is no native desktop Zulip client today. The official desktop app is an Electron
-wrapper around the web app, and the official next-gen mobile client (zulip-flutter) runs on
-macOS only as an unsupported dev target. This project fills that gap with a real Mac app:
-SwiftUI, system notifications, Keychain, menu-bar/dock integration, and native text
-rendering of Zulip's message content.
+## Works offline
 
-Summary, at the top of the sidebar, summarizes recent channel topics using Apple's
-on-device model on eligible Apple Intelligence devices — on-device AI summaries can be
-wrong, so each row opens the real conversation. Red dots identify personal mentions
-awaiting a response, blue dots identify unseen messages, and green checks show that you
-replied or reacted. It refreshes itself: rows follow live events, edits and moves
-re-check within the second, and a failed pass retries on a backoff. Devices without the
-model show message previews. See the
-[Summary implementation notes](docs/SUMMARY_VIEW_STUDY.md) for response rules and
-history limits.
+Zephyr keeps a local archive of your messages and reads it first. Open the app on a plane and your conversations are there; search runs against the local index; anything you send queues and goes out when the network returns (not when you realize you need to press a retry button). When the connection is flaky, views render instantly from the archive instead of waiting on a timeout.
 
-## Documents
+## Search
 
-- [docs/SPEC.md](docs/SPEC.md) — product specification: vision, the Messages-style
-  information architecture, UX spec, and milestones.
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — technical architecture: module layout,
-  sync engine, content-rendering pipeline, concurrency, persistence, recovery, testing.
-- [docs/PROTOCOL.md](docs/PROTOCOL.md) — condensed, verified notes on the Zulip server API
-  as this client uses it (auth, event system, endpoints, feature-level gates, HTML dialect).
+One field does both jobs. Typing filters what you're looking at — channels and topics narrow with every keystroke, so most of the time you land on the conversation before finishing the word. As you type, Zulip's search operators are offered as tokens: a sender, a channel, messages with links or attachments.
 
-## Ground rules
+<div style="display:flex; flex-wrap:wrap; gap:1em; justify-content:center; margin:1.5em 0;">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Zephyr-iPad-Search1-dark.avif">
+    <img src="docs/screenshots/Zephyr-iPad-Search1.avif" alt="Typing in Zephyr's search field filters channels and topics live, with Zulip's search operators offered as tokens">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Zephyr-iPad-Search2-dark.avif">
+    <img src="docs/screenshots/Zephyr-iPad-Search2.avif" alt="Zephyr's search results view after pressing Return, showing matching messages across history">
+  </picture>
+</div>
 
-- Platforms: macOS 27+, iOS/iPadOS 27+, visionOS 27+ (tvOS 27+ for the monitor app), Swift 6.x, SwiftUI-first (AppKit interop only where measured needs demand it).
-- Servers: Zulip Server 9.0+ (API feature level 277+), matching zulip-flutter's floor.
-- License: [Apache-2.0](LICENSE) — matching the entire Zulip ecosystem (server, flutter,
-  mobile, desktop are all Apache-2.0), so adapting or porting their code is license-clean
-  with attribution.
-- Sounds: Zephyr/Sounds are the Zulip web app's notification sounds (CC0, Stefan Mertens;
-  "Zulip" by Vidsyn), except "Ding" (CC BY 3.0, [InspectorJ](https://freesound.org/s/411089/)).
-  `swift Scripts/import-zulip-sounds.swift <zulip>/static/audio/notification_sounds`
-  rebuilds them.
-- Prior art: architecture consciously adapted from
-  [zulip-flutter](https://github.com/zulip/zulip-flutter) (store/event design, content
-  parser) and the design docs in
-  [zulip-mobile/docs/architecture](https://github.com/zulip/zulip-mobile/tree/main/docs/architecture).
+Hit Return and the same text becomes a real search: a results view over your message history, matches highlighted, each one a click from its full conversation. Recent searches stay in the sidebar for next time.
+
+## Multiple servers
+
+Add as many Zulip servers as you like — work, open source projects, communities. They stay connected concurrently: notifications arrive from all of them, unread counts aggregate across them, and on the Mac each window can show a different server side by side.
+
+## Keyboard navigation
+
+You can drive from the keyboard: jump anywhere with Open Quickly, walk messages and the sidebar with the arrow keys, reply, react, star, and search without touching the pointer. On iPad, hardware keyboards get the same treatment. If you find missing keyboard from the official app, open an issue on GitHub. 
+
+## iPhone
+
+The same channels, conversations, and search, on iPhone.
+
+<div style="display:flex; flex-wrap:wrap; gap:1em; justify-content:center; margin:1.5em 0;">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Zephyr-iPhone-Nav-dark.avif">
+    <img src="docs/screenshots/Zephyr-iPhone-Nav.avif" alt="Zephyr on iPhone showing the channel list">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Zephyr-iPhone-Combined-dark.avif">
+    <img src="docs/screenshots/Zephyr-iPhone-Combined.avif" alt="Zephyr on iPhone showing the combined feed">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Zephyr-iPhone-Channel-dark.avif">
+    <img src="docs/screenshots/Zephyr-iPhone-Channel.avif" alt="Zephyr on iPhone showing a channel conversation with the compose field">
+  </picture>
+</div>
+
+## Support
+
+Please discuss and register issues on [GitHub](https://github.com/twarge/zephyr/issues).
+
+To build Zephyr or work on it, see [docs/development.md](https://github.com/twarge/zephyr/blob/main/docs/development.md).

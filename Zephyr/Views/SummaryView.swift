@@ -201,7 +201,7 @@ private struct SummaryTopicRow: View {
                             Text("# \(channelName)").bold()
                         }
                         Spacer(minLength: 0)
-                        Text(Date(timeIntervalSince1970: TimeInterval(activity.timestamp)), style: .relative)
+                        relativeTime(Date(timeIntervalSince1970: TimeInterval(activity.timestamp)))
                             .font(.caption).foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
