@@ -102,11 +102,13 @@ final class FeedScroller {
     /// When each frame was reported, in report order: the newer of two
     /// that can't both be true is the true one (`dropStaleFrames`).
     @ObservationIgnored private var rowStamps: [Int: Int] = [:]
+    /// The content offset as of the layout pass each row last reported in.
+    @ObservationIgnored private var rowOffsets: [Int: CGFloat] = [:]
+    @ObservationIgnored private var settledStamp = 0
     @ObservationIgnored private var endStamp = 0
     @ObservationIgnored private var stamp = 0
     @ObservationIgnored private var framesChanged = false
     @ObservationIgnored private var afterLayoutPending = false
-    @ObservationIgnored private var isLost = false
     @ObservationIgnored private(set) var viewportHeight: CGFloat = 0
     @ObservationIgnored private var contentOffset: CGFloat = 0
     /// The scroll view's own verdict that it rests on its very bottom:
@@ -153,6 +155,9 @@ final class FeedScroller {
     @ObservationIgnored private let hasMarker: () -> Bool
     /// Placement diagnostics, when someone is listening.
     @ObservationIgnored var trace: ((String) -> Void)?
+    /// Called after each layout pass, once the frames are read: for what
+    /// else follows the rows (the floating conversation header).
+    @ObservationIgnored var onLayout: (() -> Void)?
 
     // MARK: The placement in flight
 
@@ -169,7 +174,12 @@ final class FeedScroller {
         var lastAssert: ContinuousClock.Instant
         var asserts = 0
         var promptAsserts = 0
-        var approaches = 0
+        /// The approach to an unrealized target: whether the binding's
+        /// jump has been tried, the realized row last stepped from, and
+        /// whether the binding is away, owing the jump back.
+        var jumped = false
+        var steppedFrom: Int?
+        var away = false
         /// The exact move owed once a binding move has landed
         /// (`scrollRow`).
         var exactNext: (row: Int, top: CGFloat, animation: Animation?)?
@@ -271,7 +281,10 @@ final class FeedScroller {
             trace?("reveal \(row): already placed")
             return
         }
-        begin(.reveal(row: row, movingUp: movingUp), animated: true, abandon: { !wanted() })
+        // Longer than most: a row far off is walked to.
+        begin(
+            .reveal(row: row, movingUp: movingUp), animated: true,
+            lasting: .seconds(1.5), abandon: { !wanted() })
     }
 
     // MARK: - What the scroll view reports
@@ -305,10 +318,25 @@ final class FeedScroller {
         viewportChanged()
     }
 
+    /// A row left the stack — as far as that can be trusted. A row whose
+    /// last frame has it on screen, with the viewport where it was when
+    /// the row reported, didn't scroll away: the stack is rebuilding it
+    /// in place (a re-render can do that), and it will report again, or
+    /// not move at all. Forgetting it read as a viewport with no rows in
+    /// it.
     func rowDisappeared(_ row: Int) {
+        if let frame = rows[row], frame.maxY > 0, frame.minY < viewportHeight,
+           let offset = rowOffsets[row], abs(offset - contentOffset) < 0.5 {
+            return
+        }
+        forget(row)
+        viewportChanged()
+    }
+
+    private func forget(_ row: Int) {
         rows[row] = nil
         rowStamps[row] = nil
-        viewportChanged()
+        rowOffsets[row] = nil
     }
 
     func endFrameChanged(_ frame: CGRect) {
@@ -343,13 +371,12 @@ final class FeedScroller {
     private func afterLayout() {
         guard attached else { return }
         dropStaleFrames()
-        refresh()
-        if isLost {
-            isLost = false
-            trace?("lost")
-            rescue()
-            return
+        for (row, stamp) in rowStamps where stamp > settledStamp {
+            rowOffsets[row] = contentOffset
         }
+        settledStamp = stamp
+        refresh()
+        onLayout?()
         holdCheck()
         checkAtRest()
     }
@@ -381,8 +408,7 @@ final class FeedScroller {
             } else if entry.id == Int.max {
                 end = nil
             } else {
-                rows[entry.id] = nil
-                rowStamps[entry.id] = nil
+                forget(entry.id)
             }
         }
     }
@@ -439,21 +465,10 @@ final class FeedScroller {
         var nearBottom = false
         /// Off the very bottom at all.
         var offBottom = false
-        /// The viewport parked outside the content bounds entirely.
-        var lost = false
 
         init() {}
 
         init(_ geometry: ScrollGeometry) {
-            #if os(macOS)
-            // The blank-view failure mode is macOS-only, and so is its
-            // rescue: on iPadOS these rects thrash during live window
-            // resizes, and the rescue's scroll re-assertions fought the
-            // resize until message views froze mid-scale.
-            lost = geometry.contentSize.height > 0
-                && (geometry.visibleRect.minY >= geometry.contentSize.height - 1
-                    || geometry.visibleRect.maxY <= 0)
-            #endif
             let bottomGap = geometry.contentSize.height - geometry.visibleRect.maxY
             offset = geometry.contentOffset.y
             containerHeight = geometry.containerSize.height
@@ -471,7 +486,6 @@ final class FeedScroller {
         if phaseScrolling, old.offset != new.offset {
             scrollTick &+= 1
         }
-        if new.lost, !old.lost { isLost = true }
         viewportChanged()
         // The window's opening layout resizing the viewport (100 is its
         // size before the first real layout) moves an open with it: the
@@ -815,46 +829,53 @@ final class FeedScroller {
     /// then already on the target, so writing it again changes nothing,
     /// and the row has no height to place it by.
     ///
-    /// The way out is away and back: the jump was computed from the rows
-    /// realized at the time, so the binding goes to the realized row
-    /// farthest from the target, and the jump back — made from there —
-    /// lands. Failing that, a step from the nearest realized row, whose
-    /// neighbors then realize at their true heights.
+    /// So, in order: the binding's jump, once. Then steps toward the
+    /// target from the nearest realized row, whose neighbors realize at
+    /// their true heights — sure progress, a viewport at a time. And
+    /// where a step gets nowhere (the estimated end of content can stop
+    /// short of the rows beyond it), away and back: the binding goes to
+    /// the realized row farthest from the target, and the jump back,
+    /// computed from there, lands.
     private func approach(_ id: String, row: Int, at coarse: UnitPoint) {
-        guard anchorId == id else {
+        guard let flight else { return }
+        if flight.away {
+            self.flight?.away = false
+            self.flight?.steppedFrom = nil
             bind(id, at: coarse)
             return
         }
-        flight?.approaches += 1
-        let away = rows.keys.max { abs($0 - row) < abs($1 - row) }
-        if (flight?.approaches ?? 1) % 2 == 1, let away, away != row {
-            trace?("away to \(away) and back")
-            bind(Self.rowId(away), at: .bottom)
-        } else if !page(toward: row) {
-            // Nothing realized to go by: by way of the newest message
-            // (for the newest itself, there is only waiting for a layout
-            // pass to realize something).
-            trace?("no rows to go by")
-            if let newest = newestRow(), newest != row {
-                bind(Self.rowId(newest), at: .bottom)
+        if !flight.jumped {
+            self.flight?.jumped = true
+            if anchorId != id {
+                bind(id, at: coarse)
+                return
             }
+        }
+        let nearest = rows.keys.min { abs($0 - row) < abs($1 - row) }
+        if let nearest, nearest != flight.steppedFrom, step(from: nearest, toward: row) {
+            self.flight?.steppedFrom = nearest
+            return
+        }
+        // No row to step from, or the last step realized nothing nearer.
+        let farthest = rows.keys.max { abs($0 - row) < abs($1 - row) }
+        if let away = farthest ?? newestRow(), away != row {
+            trace?("away to \(away) and back")
+            self.flight?.away = true
+            bind(Self.rowId(away), at: .bottom)
         }
     }
 
-    /// One step toward `row` from its nearest realized neighbor, placed
-    /// with its far edge just inside the viewport so what lies beyond it
-    /// fills the rest — and realizes.
-    private func page(toward row: Int, animation: Animation? = nil) -> Bool {
-        guard viewportHeight > 0,
-              let neighbor = rows.keys.min(by: { abs($0 - row) < abs($1 - row) }),
-              let frame = rows[neighbor]
-        else { return false }
+    /// One step toward `row` from a realized neighbor, placed with its
+    /// far edge just inside the viewport so what lies beyond it fills the
+    /// rest — and realizes.
+    private func step(from neighbor: Int, toward row: Int) -> Bool {
+        guard viewportHeight > 0, let frame = rows[neighbor] else { return false }
         let towardNewer = neighbor < row
         trace?("step \(towardNewer ? "down" : "up") from \(neighbor)")
         scrollRow(
             neighbor,
             top: towardNewer ? viewportHeight * 0.1 - frame.height : viewportHeight * 0.9,
-            animation: animation)
+            animation: nil)
         return true
     }
 
@@ -885,19 +906,26 @@ final class FeedScroller {
     /// message aimed above empty space, content arriving beside a post
     /// that dwarfs the rest — and the scroll view believes there is
     /// content there, so it never corrects itself; the reader had to
-    /// scroll to shake it loose. Checked as the end moves, as content
-    /// changes and as scrolling stops.
+    /// scroll to shake it loose. Checked after each layout pass, and
+    /// acted on only once it has lasted: a stack mid-rebuild shows no
+    /// rows for a moment and puts them back by itself.
     private func checkAtRest() {
-        // macOS only, like the lost-viewport rescue: that is where these
-        // failures show and where the rescue was measured.
+        // macOS only: that is where these failures show and where the
+        // rescue was measured. (On iPadOS the scroll view's rects thrash
+        // during live window resizes, and re-asserting a position fought
+        // the resize.)
         #if os(macOS)
-        guard needsRescue else { return }
-        restCheck?.cancel()
+        guard needsRescue else {
+            restCheck?.cancel()
+            restCheck = nil
+            return
+        }
+        guard restCheck == nil else { return }
         restCheck = Task { @MainActor [weak self] in
-            // A beat for an in-flight animation or elastic bounce: each
-            // of the end's moves restarts the wait.
-            try? await Task.sleep(for: .milliseconds(50))
-            guard !Task.isCancelled, let self, attached, needsRescue else { return }
+            try? await Task.sleep(for: .milliseconds(200))
+            guard let self else { return }
+            restCheck = nil
+            guard !Task.isCancelled, attached, needsRescue else { return }
             trace?(isPastEnd ? "past the end" : "blank")
             rescue()
         }
@@ -972,19 +1000,12 @@ final class FeedScroller {
     }
 
     /// One reveal assertion. A realized row is placed exactly; an
-    /// unrealized one has no height to place by, so the binding
-    /// coarse-jumps there first — bottom-anchored, so the row lands fully
-    /// visible and realized — and takes the way round if that misses
-    /// (`approach`). The poll then verifies or refines.
+    /// unrealized one has no height to place by, so it is approached
+    /// first — bottom-anchored, so the row lands fully visible and
+    /// realized. The poll then verifies or refines.
     private func assertReveal(_ row: Int, movingUp: Bool) {
         guard let frame = rows[row] else {
-            if anchorId != Self.rowId(row) {
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    bind(Self.rowId(row), at: .bottom)
-                }
-            } else {
-                approach(Self.rowId(row), row: row, at: .bottom)
-            }
+            approach(Self.rowId(row), row: row, at: .bottom)
             return
         }
         let tall = viewportHeight > 0 && frame.height > viewportHeight * 0.8

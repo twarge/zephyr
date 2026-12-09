@@ -88,8 +88,13 @@ struct MessageFeedList: View {
         var day: Date?
         var headerMode: HeaderMode?
         var sections: [FeedSection]?
+        /// Each headed run, by every message in it — for the floating
+        /// header, which goes by the row under the viewport's top.
+        var runs: [Int: (run: FeedRun, key: ConversationKey)] = [:]
     }
     @State var sectionsMemo = SectionsMemo()
+    /// Which conversation's header floats at the top of the feed.
+    @State var pinnedHeader = FeedPinnedHeader()
     /// Mark-on-view feeds: the reader stepped away (inactive window,
     /// backgrounded app, sleeping or locked screen) with the feed parked
     /// at the bottom — `newestId` is the window's newest message at that
@@ -209,9 +214,10 @@ struct MessageFeedList: View {
         }
     }
 
-    /// One pinnable run of the feed: a conversation header plus the rows
-    /// under it. The header sticks to the top while its rows scroll and is
-    /// pushed out by the next section's header (LazyVStack pinnedViews).
+    /// One run of the feed: a conversation header plus the rows under it.
+    /// The header floats at the top while its rows scroll and is pushed
+    /// out as the last of them leaves (`FeedPinnedHeader` — not the lazy
+    /// stack's pinned views, which re-apply the scroll position).
     struct FeedSection: Identifiable {
         var headerKey: ConversationKey?
         var headerFirstMessageId: Int?
@@ -238,7 +244,29 @@ struct MessageFeedList: View {
         memo.day = today
         memo.headerMode = headerMode
         memo.sections = built
+        memo.runs = Self.runs(in: built)
         return built
+    }
+
+    /// The NEW marker's height, where it sits between a header and its
+    /// run's first row.
+    static let markerHeight: CGFloat = 26
+
+    static func runs(in sections: [FeedSection]) -> [Int: (run: FeedRun, key: ConversationKey)] {
+        var out: [Int: (run: FeedRun, key: ConversationKey)] = [:]
+        for section in sections {
+            guard let key = section.headerKey else { continue }
+            let rows = section.items.compactMap { item -> Int? in
+                if case .message(let message, _) = item { message.id } else { nil }
+            }
+            guard let first = rows.first, let last = rows.last else { continue }
+            var markerLeads = false
+            if case .unreadMarker = section.items.first { markerLeads = true }
+            let run = FeedRun(
+                firstRow: first, lastRow: last, leadIn: markerLeads ? markerHeight : 0)
+            for row in rows { out[row] = (run, key) }
+        }
+        return out
     }
 
     func buildSections() -> [FeedSection] {
@@ -314,6 +342,11 @@ struct MessageFeedList: View {
                     .onAppear {
                         if PerfLog.enabled {
                             scroller.trace = { print("perf scroll: \($0)") }
+                        }
+                        scroller.onLayout = {
+                            pinnedHeader.update(
+                                rows: scroller.rows, viewportHeight: scroller.viewportHeight
+                            ) { sectionsMemo.runs[$0]?.run }
                         }
                         // Warm-reopen marker re-aim, deferred out of init:
                         // place the NEW marker at the first unread that
@@ -587,7 +620,8 @@ struct MessageFeedList: View {
 
     var feedScrollView: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+            // No pinned views: see `FeedPinnedHeader`.
+            LazyVStack(alignment: .leading, spacing: 0) {
                 // (Every child of the stack carries an id: one without, at
                 // the scroll anchor, leaves the position binding nothing
                 // to hold.)
@@ -609,11 +643,10 @@ struct MessageFeedList: View {
                     } header: {
                         if let key = section.headerKey,
                            let firstMessageId = section.headerFirstMessageId {
-                            ConversationHeaderRow(
-                                store: store, conversationKey: key,
-                                includeChannel: headerMode == .channelAndTopic,
-                                onTap: onHeaderTap)
-                                .id("hdr-\(firstMessageId)")
+                            FeedRunHeader(pinned: pinnedHeader, firstRow: firstMessageId) {
+                                conversationHeader(key)
+                            }
+                            .id("hdr-\(firstMessageId)")
                         }
                     }
                 }
@@ -678,6 +711,23 @@ struct MessageFeedList: View {
             flushArrivalReads()
         })
         .modifier(FeedScrolling(scroller: scroller))
+        .overlay(alignment: .top) {
+            FeedFloatingHeader(pinned: pinnedHeader) { firstRow in
+                if let key = sectionsMemo.runs[firstRow]?.key {
+                    // Inset as the stack is, so it sits exactly over its
+                    // run's own header.
+                    conversationHeader(key)
+                        .padding(.horizontal, 16)
+                }
+            }
+        }
+    }
+
+    func conversationHeader(_ key: ConversationKey) -> some View {
+        ConversationHeaderRow(
+            store: store, conversationKey: key,
+            includeChannel: headerMode == .channelAndTopic,
+            onTap: onHeaderTap)
     }
 
     /// The open put a parked row back, rather than landing on the NEW

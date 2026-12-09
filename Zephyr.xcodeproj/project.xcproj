@@ -159,6 +159,7 @@
             { "path": "EmojiPickerView.swift", "target-membership": [ "Zephyr/compile-sources" ] },
             { "path": "FeedReadMarking.swift", "target-membership": [ "Zephyr/compile-sources" ] },
             { "path": "FeedPerfHarness.swift", "target-membership": [ "Zephyr/compile-sources" ] },
+            { "path": "FeedPinnedHeader.swift", "target-membership": [ "Zephyr/compile-sources" ] },
             { "path": "FeedScroller.swift", "target-membership": [ "Zephyr/compile-sources" ] },
             { "path": "FeedViewport.swift", "target-membership": [ "Zephyr/compile-sources" ] },
             { "path": "FeedWarmCache.swift", "target-membership": [ "Zephyr/compile-sources" ] },

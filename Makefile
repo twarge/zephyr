@@ -80,15 +80,17 @@ perf: mac
 
 # The feed's scroll controller, checked outside the app against a
 # synthetic feed and real wheel events (Scripts/feed-scroll-check.swift).
-# Opens a window on the main screen. ARGS narrows it to one section, or
-# adds -trace.
+# Opens a window on the main screen and keeps the display awake for the
+# run: with the display off nothing scrolls and every check fails. ARGS
+# narrows it to one section, or adds -trace.
 scroll-check:
 	@mkdir -p .build
 	xcrun swiftc -parse-as-library -swift-version 5 \
 	  Scripts/feed-scroll-check.swift \
 	  Zephyr/Views/FeedScroller.swift Zephyr/Views/FeedViewport.swift \
+	  Zephyr/Views/FeedPinnedHeader.swift \
 	  -o .build/feed-scroll-check
-	@.build/feed-scroll-check $(ARGS)
+	@caffeinate -d -u .build/feed-scroll-check $(ARGS)
 
 clean:
 	xcodebuild -project Zephyr.xcodeproj -scheme Zephyr -quiet clean || true

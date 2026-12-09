@@ -270,14 +270,28 @@ whether hit testing is paused. It holds no scroll state of its own.
   farthest from the target, and the jump back, computed from there, lands; failing
   that, a step from the nearest realized row.
 - **Rescues (macOS).** At rest past the feed's end, or showing no rows at all, is
-  never somewhere a reader scrolled to: the scroller goes back to the parked
-  position, or to the open it still owes.
+  never somewhere a reader scrolled to: once that has lasted a moment, the scroller
+  goes back to the parked position, or to the open it still owes.
+- **No pinned views.** The conversation header that floats at the top of a
+  multi-conversation feed is drawn over the scroll view by the feed itself
+  (`FeedPinnedHeader`, read from the row under the viewport's top edge), not by
+  `LazyVStack(pinnedViews:)`. With a header pinned, the first re-render after any
+  scroll makes the stack rebuild its rows and the scroll view re-apply the position
+  binding — which, inside a post taller than the window, has drifted onto the pinned
+  header itself. The feed re-renders at the end of every scroll, so a reader at rest
+  inside a tall post was thrown to its bottom edge, elsewhere in it, or to a blank.
+  Without pinned views the binding is never re-applied.
+- **A row's disappear is a hint.** It doesn't fire for every recycled row, and it
+  can fire for one still on screen. Frames are kept or dropped by what they say
+  (order down the feed, where the viewport was when they were reported), not by
+  that callback alone.
 
 The scroller depends on nothing but SwiftUI, so it is checked outside the app:
-`make scroll-check` compiles it with a synthetic feed, drives it with real wheel
-events in a small window, and checks where the viewport ends up — tall posts at every
-distance from the end, opens on messages and markers, restores, arrivals, a window
-replaced under the open feed.
+`make scroll-check` compiles it with a synthetic feed laid out as the app's is (runs
+under headers, the floating header, the compose bar's inset), drives it with real
+wheel events in a small window, and checks where the viewport ends up — tall posts at
+every distance from the end, opens on messages and markers, restores, arrivals, rests
+and re-renders inside a tall post, a window replaced under the open feed.
 
 ## 7. Auth and accounts
 

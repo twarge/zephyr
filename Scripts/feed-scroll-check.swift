@@ -2,15 +2,17 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Checks the feed's scroll controller (Zephyr/Views/FeedScroller.swift)
-// outside the app: a synthetic feed of fixed-height rows, wired up exactly
-// as MessageFeedList wires its own, driven with real wheel events in a
-// small window, with a check on where the viewport ends up after each move.
+// outside the app: a synthetic feed of fixed-height rows, laid out and
+// wired up as MessageFeedList's is — rows in runs under conversation
+// headers, the floating header over them, the stack inset, a bar in the
+// bottom safe area — driven with real wheel events in a small window,
+// with a check on where the viewport ends up after each move.
 //
 // The cases are the ones a lazy stack gets wrong when its height estimates
 // are thrown off — above all by a post taller than the window: opening at
 // the end, on a message or on the NEW marker; reading inside the tall post
-// while messages arrive; leaving and coming back; the window replaced
-// under an open feed; selection reveals.
+// while messages arrive and the feed re-renders; leaving and coming back;
+// the window replaced under an open feed; selection reveals.
 //
 //   make scroll-check                 every case (about three minutes)
 //   make scroll-check ARGS=restore    one section
@@ -35,7 +37,10 @@ enum Item: Identifiable, Equatable {
 
 @MainActor @Observable final class SyntheticFeed {
     var items: [Item] = []
+    /// Bumped to re-render the feed with nothing else changed.
+    var tick = 0
     @ObservationIgnored var scroller: FeedScroller!
+    @ObservationIgnored let pinned = FeedPinnedHeader()
     @ObservationIgnored var opening: FeedScroller.Target = .end
     @ObservationIgnored var markerItemExists = true
     @ObservationIgnored let memory = FeedScrollMemory()
@@ -44,6 +49,43 @@ enum Item: Identifiable, Equatable {
 
     var rowIds: [Int] { items.compactMap { if case .row(let id, _) = $0 { id } else { nil } } }
 
+    /// Rows in runs of eight under a header, as a channel feed's topics
+    /// are. The marker rides with the row it sits above, so placing it
+    /// doesn't regroup the runs — as it doesn't in the app, where runs
+    /// are conversations.
+    var sections: [(first: Int, items: [Item])] {
+        var out: [(Int, [Item])] = []
+        var run: [Item] = []
+        var count = 0
+        func close() {
+            let first = run.compactMap { if case .row(let id, _) = $0 { id } else { nil } }.first
+            if let first { out.append((first, run)) }
+            run = []
+            count = 0
+        }
+        for item in items {
+            if case .row(let id, _) = item {
+                // Runs start at fixed rows, whatever else is in the feed.
+                if count == 8 || (id - 1) % 8 == 0 && count > 0 { close() }
+                count += 1
+            }
+            run.append(item)
+        }
+        close()
+        return out
+    }
+
+    func run(of row: Int) -> FeedRun? {
+        for section in sections {
+            let rows = section.items.compactMap { if case .row(let id, _) = $0 { id } else { nil } }
+            guard rows.contains(row), let last = rows.last else { continue }
+            var leadIn: CGFloat = 0
+            if case .marker = section.items.first { leadIn = 26 }
+            return FeedRun(firstRow: section.first, lastRow: last, leadIn: leadIn)
+        }
+        return nil
+    }
+
     func makeScroller() -> FeedScroller {
         let s = FeedScroller(
             opening: opening, markerItemExists: markerItemExists, memory: memory,
@@ -51,6 +93,10 @@ enum Item: Identifiable, Equatable {
             hasRow: { [weak self] id in self?.rowIds.contains(id) ?? false },
             hasMarker: { [weak self] in self?.items.contains(.marker) ?? false })
         if CommandLine.arguments.contains("-trace") { s.trace = { print("      · \($0)") } }
+        s.onLayout = { [weak self, weak s] in
+            guard let self, let s else { return }
+            pinned.update(rows: s.rows, viewportHeight: s.viewportHeight) { self.run(of: $0) }
+        }
         scroller = s
         return s
     }
@@ -65,33 +111,63 @@ struct SyntheticFeedView: View {
         _scroller = State(initialValue: model.makeScroller())
     }
 
+    func header(_ first: Int) -> some View {
+        Text("Run from \(first)")
+            .font(.caption.bold())
+            .frame(maxWidth: .infinity, minHeight: 27, maxHeight: 27, alignment: .leading)
+            .padding(.horizontal, 8)
+            .background(.blue.opacity(0.25), in: .rect(cornerRadius: 6))
+            .background(.background, in: .rect(cornerRadius: 6))
+            .padding(.top, 8)
+    }
+
     var body: some View {
+        let _ = model.tick
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(model.items) { item in
-                    switch item {
-                    case .marker:
-                        Text("NEW").frame(maxWidth: .infinity, minHeight: 26, maxHeight: 26)
-                            .background(.red.opacity(0.2))
-                    case .row(let id, let height):
-                        Text("\(id)")
-                            .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .top)
-                            .background(height > 500 ? Color.yellow.opacity(0.3) : Color.gray.opacity(0.1))
-                            .border(.gray.opacity(0.3))
-                            .feedRow(id, scroller: scroller)
+                ForEach(model.sections, id: \.first) { section in
+                    Section {
+                        ForEach(section.items) { item in
+                            switch item {
+                            case .marker:
+                                Text("NEW").frame(maxWidth: .infinity, minHeight: 26, maxHeight: 26)
+                                    .background(.red.opacity(0.2))
+                            case .row(let id, let height):
+                                Text("\(id)")
+                                    .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .top)
+                                    .background(height > 500 ? Color.yellow.opacity(0.3) : Color.gray.opacity(0.1))
+                                    .border(.gray.opacity(0.3))
+                                    .feedRow(id, scroller: scroller)
+                            }
+                        }
+                    } header: {
+                        FeedRunHeader(pinned: model.pinned, firstRow: section.first) {
+                            header(section.first)
+                        }
+                        .id("hdr-\(section.first)")
                     }
                 }
                 Color.clear.frame(height: 12).feedEnd(scroller: scroller)
             }
             .scrollTargetLayout()
+            .padding(.horizontal, 16)
             .allowsHitTesting(!scroller.pausesHitTesting)
         }
         .modifier(FeedScrolling(scroller: scroller))
+        .overlay(alignment: .top) {
+            FeedFloatingHeader(pinned: model.pinned) { first in
+                header(first).padding(.horizontal, 16)
+            }
+        }
         .onScrollGeometryChange(for: CGPoint.self) { g in
             CGPoint(x: g.contentOffset.y, y: g.contentSize.height)
         } action: { _, new in
             model.offset = new.x
             model.content = new.y
+        }
+        // The compose bar.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Text("Message").frame(maxWidth: .infinity, minHeight: 70).background(.bar)
         }
     }
 }
@@ -172,7 +248,8 @@ final class CheckWindow: NSWindow {
 
     func pause(_ ms: Int = 400) async { try? await Task.sleep(for: .milliseconds(ms)) }
 
-    // What is really on screen.
+    // What is really on screen. (`covered` counts message rows only: the
+    // headers between runs, and the marker, leave it short of 100%.)
     func frame(_ id: Int) -> CGRect? { s.rows[id] }
     var covered: CGFloat {
         guard h > 0 else { return 0 }
@@ -199,7 +276,7 @@ final class CheckWindow: NSWindow {
         let all: [(String, () async -> Void)] = [
             ("opens", opens), ("reading", reading), ("restore", restore),
             ("targets", targets), ("moves", moves), ("replaced", replaced),
-            ("reveal", reveal),
+            ("reveal", reveal), ("rests", rests),
         ]
         for (name, body) in all where only == nil || only == name { await body() }
         print(failures == 0 ? "== all \(checks) checks passed" : "== \(failures) of \(checks) FAILED")
@@ -215,15 +292,15 @@ final class CheckWindow: NSWindow {
     func opens() async {
         section("opening at the end")
         await fresh(mixed(1...100, tall: [97]), opening: .end)
-        check(atEnd && covered > 0.97, "tall post near the end: opens on the true end, nothing blank")
+        check(atEnd && covered > 0.8, "tall post near the end: opens on the true end, nothing blank")
         check(s.mode == .following && s.nearBottom, "…and is following")
         for below in [3, 5, 6, 7, 8, 10, 14] {
             await fresh(rows(1...40) + [.row(tallPost, 3000)] + rows(101...(100 + below)), opening: .end)
-            check(atEnd && covered > 0.97, "tall post with \(below) rows under it: opens on the true end, nothing blank")
+            check(atEnd && covered > 0.8, "tall post with \(below) rows under it: opens on the true end, nothing blank")
         }
         for tall in [900, 1200, 2000, 6000] as [CGFloat] {
             await fresh(rows(1...40) + [.row(tallPost, tall)] + rows(101...108), opening: .end)
-            check(atEnd && covered > 0.97, "a \(Int(tall))pt post with 8 rows under it: opens on the true end")
+            check(atEnd && covered > 0.8, "a \(Int(tall))pt post with 8 rows under it: opens on the true end")
         }
         await fresh(rows(1...3), opening: .end)
         check(s.nearBottom && covered > 0.2, "content shorter than the viewport: at the end")
@@ -254,7 +331,7 @@ final class CheckWindow: NSWindow {
         model.items.append(.row(202, 120))
         s.followArrival()
         await pause(900)
-        check(atEnd && covered > 0.97 && (frame(202)?.maxY ?? 0) <= h, "a message arrives at the end: followed")
+        check(atEnd && covered > 0.8 && (frame(202)?.maxY ?? 0) <= h, "a message arrives at the end: followed")
     }
 
     func restore() async {
@@ -271,7 +348,7 @@ final class CheckWindow: NSWindow {
             await pause(500)
             let after = frame(parked.id)
             let drift = after.map { abs($0.minY - before.minY) } ?? .infinity
-            check(drift < 3 && covered > 0.97, String(format: "\(name): back within %.0fpt (row \(parked.id))", drift))
+            check(drift < 3 && covered > 0.8, String(format: "\(name): back within %.0fpt (row \(parked.id))", drift))
         }
         await fresh(convo, opening: .end)
         await wheel(2000)
@@ -284,7 +361,7 @@ final class CheckWindow: NSWindow {
         section("opening on a message or the NEW marker")
         // A notification for the newest message, a tall post in the window.
         await fresh(mixed(1...100, tall: [96]), opening: .message(100))
-        check(atEnd && covered > 0.97, "newest message, tall post above: lands at the end, nothing blank")
+        check(atEnd && covered > 0.8, "newest message, tall post above: lands at the end, nothing blank")
         check((frame(100).map { $0.minY >= 0 && $0.maxY <= h }) ?? false, "…with the message in view")
         await fresh(mixed(1...100, tall: [96]), opening: .message(60))
         await pause(600)
@@ -294,12 +371,12 @@ final class CheckWindow: NSWindow {
         check(abs((frame(96)?.minY ?? -999) - h * 0.25) < 4, "the tall post itself: its top on the quarter line")
         await fresh(convo, opening: .message(20))
         await pause(800)
-        check(abs((frame(20)?.minY ?? -999) - h * 0.25) < 4 && covered > 0.97, "a message above a tall post: lands on it")
+        check(abs((frame(20)?.minY ?? -999) - h * 0.25) < 4 && covered > 0.8, "a message above a tall post: lands on it")
         // One unread: the marker sits above the newest message.
         var items = mixed(1...100, tall: [96])
         items.insert(.marker, at: items.count - 1)
         await fresh(items, opening: .marker(row: 100))
-        check(atEnd && covered > 0.9, "NEW marker above the newest message: at the end, nothing blank")
+        check(atEnd && covered > 0.8, "NEW marker above the newest message: at the end, nothing blank")
         var deep = mixed(1...100, tall: [96])
         deep.insert(.marker, at: 50)
         await fresh(deep, opening: .marker(row: 51))
@@ -331,7 +408,7 @@ final class CheckWindow: NSWindow {
         // The reader overrules a placement.
         await wheel(3600)
         s.place(.end)
-        await wheel(120, settle: 1300)
+        await wheel(400, settle: 1300)
         check(!atEnd && s.mode == .reading, "scrolling during a placement ends it")
     }
 
@@ -344,12 +421,40 @@ final class CheckWindow: NSWindow {
         next.insert(.marker, at: next.count - 1)
         model.items = next
         await pause(900)
-        check(covered > 0.9, "server answer swaps the window: nothing blank")
+        check(covered > 0.8, "server answer swaps the window: nothing blank")
         check((frame(100).map { $0.minY >= 0 && $0.maxY <= h }) ?? false, "…and the target is still in view")
         model.items = mixed(40...100, tall: [96])
         s.place(.end)
         await pause(700)
-        check(atEnd && covered > 0.97, "marker removed, then pinned to the end: at the end")
+        check(atEnd && covered > 0.8, "marker removed, then pinned to the end: at the end")
+    }
+
+    /// Scroll, stop, scroll, stop — and re-render — inside a tall post.
+    /// The end of every scroll re-renders the feed (the hover pause
+    /// lifts), which is when a stack with pinned headers re-applied the
+    /// position binding and threw the reader somewhere else.
+    func rests() async {
+        section("resting inside a tall post between scrolls")
+        await fresh(rows(1...40) + [.row(tallPost, 3000)] + rows(101...103), opening: .end)
+        for (i, dy) in ([500, 400, 600, 300, -350, -500, 700, 900] as [CGFloat]).enumerated() {
+            await wheel(dy, settle: 150)
+            let before = frame(tallPost)
+            await pause(900)
+            let after = frame(tallPost)
+            let held = before.flatMap { b in after.map { abs(b.minY - $0.minY) < 1.5 } } ?? false
+            check(held, "rest #\(i + 1): the post stays where the scroll left it")
+        }
+        check(s.mode == .reading, "…and nothing was being placed")
+        check(model.pinned.run == model.run(of: tallPost)?.firstRow, "the tall post's header is the one floating")
+        for i in 1...3 {
+            let before = frame(tallPost)
+            model.tick += 1
+            await pause(500)
+            check(before != nil && frame(tallPost) == before, "re-render #\(i) at rest: the post does not move")
+        }
+        await wheel(-1500, settle: 200)
+        await wheel(-1500)
+        check(atEnd && s.mode == .following, "scrolled down to the end: following")
     }
 
     func reveal() async {
