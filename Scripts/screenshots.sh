@@ -47,19 +47,15 @@ shot_arguments() {  # screen
         -AppleLanguages "(en)" -AppleLocale en_US -AppleICUForce24HourTime NO
 }
 
-# The status bar's clock (an iPad shows the date beside it) at 9:41 on the
-# demo's day, in this Mac's zone, which is the simulator's. simctl takes
-# only this spelling: fractional seconds and a zone with a colon.
-status_time=$(date -j -f %Y-%m-%dT%H:%M:%S 2026-11-17T09:41:00 +%Y-%m-%dT%H:%M:%S.000%z \
-    | sed -E 's/([0-9]{2})$/:\1/')
-
 # sim_shots <platform> <device type> <shot entries...>
 sim_shots() {
     local platform=$1 type=$2; shift 2
     local -a shots=("$@")
     kit_step "Preparing $APP Screenshots ($type)"
+    # kit_sim sets the status bar to the kit's 9:41 on Tuesday 9 January
+    # (2024), the date every Twarge iPad shot shows. The app's own clock is
+    # the demo's (NOW, also a Tuesday), and no shot shows its month or year.
     local udid=$(kit_sim "$type")
-    xcrun simctl status_bar $udid override --time "$status_time"
     kit_sim_install $udid $DERIVED/Build/Products/Debug-iphonesimulator/Zephyr.app
     local data=$(kit_sim_data $udid $BUNDLE_ID)
     local look entry name screen
