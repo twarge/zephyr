@@ -168,6 +168,7 @@ extension PerAccountStore {
             conversations.noteMessage(message, selfUserId: selfUserId)
             forEachMessageList { $0.handleNewMessage(message, selfUserId: selfUserId) }
             if let localId = e.localMessageId {
+                haptics.sendAccepted(localId)
                 deliveredSends[localId] = nil
                 outbox.removeAll { $0.id == localId }
                 persistOutbox()

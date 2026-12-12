@@ -145,6 +145,7 @@
           "children": [
             { "path": "AccountWindowView.swift", "target-membership": [ "Zephyr/compile-sources" ] },
             { "path": "ActionFailureBanner.swift", "target-membership": [ "Zephyr/compile-sources" ] },
+            { "path": "ActionHaptics.swift", "target-membership": [ "Zephyr/compile-sources" ] },
             { "path": "AllChannelsView.swift", "target-membership": [ "Zephyr/compile-sources" ] },
             { "path": "AttachmentDownloadProgress.swift", "target-membership": [ "Zephyr/compile-sources" ] },
             { "path": "ChannelColorSheet.swift", "target-membership": [ "Zephyr/compile-sources" ] },

@@ -235,6 +235,9 @@ extension PerAccountStore {
         // the message itself arrives through fetches, not the outbox.
         outbox = previous.outbox.filter { delivered[$0.id] == nil }
         pendingActions = previous.pendingActions
+        // The counts carry on, so the swap itself plays nothing, and a
+        // send still in flight taps here when it lands.
+        haptics = previous.haptics
         persistOutbox()
         persistPendingActions()
         reapplyPendingActionsLocally()
@@ -267,12 +270,14 @@ extension PerAccountStore {
             OutboxMessage(
                 id: localId, destination: sendableDestination(destination), content: content,
                 timestamp: Int(Date.now.timeIntervalSince1970), state: .sending))
+        haptics.sendBegan(localId)
         persistOutbox()
         Task { await performSend(localId: localId) }
     }
 
     public func retrySend(_ localId: String) {
         guard let index = outbox.firstIndex(where: { $0.id == localId }) else { return }
+        haptics.sendBegan(localId)
         outbox[index].state = .sending
         // Moved now so the entry shows where it's going; performSend
         // checks again for the automatic resends that don't come here.
@@ -282,6 +287,7 @@ extension PerAccountStore {
     }
 
     public func discardSend(_ localId: String) {
+        haptics.sendDiscarded(localId)
         deliveredSends[localId] = nil
         outbox.removeAll { $0.id == localId }
         persistOutbox()
@@ -350,6 +356,7 @@ extension PerAccountStore {
     }
 
     func sendWasAccepted(localId: String, messageId: Int, echoLost: Bool) {
+        haptics.sendAccepted(localId)
         // The echo may already have cleared it.
         guard outbox.contains(where: { $0.id == localId }) else { return }
         if echoLost || messages[messageId] != nil {
@@ -367,6 +374,8 @@ extension PerAccountStore {
         if let index = outbox.firstIndex(where: { $0.id == localId }) {
             outbox[index].state = state
         }
+        // Queued is not refused: it waits for the network.
+        if case .failed = state { haptics.sendRefused(localId) }
         persistOutbox()
         if let retryAfter { scheduleFlushRetry(after: retryAfter) }
     }

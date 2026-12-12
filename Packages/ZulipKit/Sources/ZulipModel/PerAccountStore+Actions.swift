@@ -51,6 +51,7 @@ extension PerAccountStore {
     // MARK: Message actions
 
     public func toggleReaction(message: Message, emojiName: String, emojiCode: String, reactionType: String) {
+        haptics.toggled()
         let mine = message.reactions.contains {
             $0.userId == selfUserId && $0.emojiCode == emojiCode
                 && $0.reactionType == reactionType
@@ -80,6 +81,7 @@ extension PerAccountStore {
     }
 
     public func setStarred(_ starred: Bool, messageId: Int) {
+        haptics.toggled()
         // Optimistic; the flags event confirms.
         if starred {
             starredMessageIds.insert(messageId)

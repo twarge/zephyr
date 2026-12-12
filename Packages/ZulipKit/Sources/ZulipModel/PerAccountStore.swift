@@ -124,6 +124,9 @@ public final class PerAccountStore {
 
     /// Optimistically-sent messages awaiting their server echo event.
     public internal(set) var outbox: [OutboxMessage] = []
+    /// The haptics the user's own sends, reactions and stars have earned:
+    /// a view plays a tap as each count goes up.
+    public internal(set) var haptics = HapticTally()
     /// Idempotent mutations recorded while offline, replayed on reconnect.
     public internal(set) var pendingActions: [PendingAction] = []
     /// Ids installed from the offline cache: a *fetched* copy replaces these

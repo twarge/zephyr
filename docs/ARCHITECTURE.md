@@ -422,6 +422,13 @@ and re-renders inside a tall post, a window replaced under the open feed.
   this device arrives. A banner carries its tier's sound (so System Settings and Focus
   govern it); with no banner, it plays as a system sound. One sound per tier per second,
   so catching up after a reconnect doesn't clatter.
+- Haptics (`HapticTally`, played by `ActionHaptics`): on iPhone, a success tap when the
+  server accepts a message sent from this device, an error tap when it refuses one, and a
+  light tap for a reaction or a star the user toggles. The store counts only what the user
+  did here, where each action completes — nothing for incoming messages, or for a star set
+  on another device — and each account window plays a tap as a count goes up
+  (`.sensoryFeedback`). Sends accepted within a second of each other tap once, as they
+  sound once; the system's haptic settings govern, and there is no preference.
 
 ## 11. Testing strategy
 

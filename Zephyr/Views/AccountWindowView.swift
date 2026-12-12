@@ -40,6 +40,9 @@ struct AccountWindowView: View {
                     initialSelection: accountId == defaultAccount ? initialSelection : nil,
                     initialNear: accountId == defaultAccount ? initialNear : nil,
                     startsWithSidebarClosed: startsWithSidebarClosed)
+                    // Inside the id: switching servers makes a new view
+                    // rather than a change in the counts, which would tap.
+                    .actionHaptics(store: store)
                     .id(accountId)
             } else if model.global.enabledAccounts.isEmpty {
                 // Every server disabled: say so instead of spinning.
