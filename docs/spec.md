@@ -1,24 +1,21 @@
 # Product Specification — Zephyr (for Zulip)
 
-The app is named **Zephyr** ("Zephyr for Zulip" in marketing contexts): a zephyr is a
-soft, fast breeze — the calm-and-quick feel this app aims for — and Zulip itself descends
-from MIT's Zephyr messaging system, so the name honors the lineage. As a third-party
-client, the name and icon deliberately don't imply official status.
+**Zephyr** ("Zephyr for Zulip" in marketing) takes its name from the MIT messaging
+system that inspired Zulip. A zephyr is also a light breeze, a nod to how the app
+should feel. The name and icon distinguish this third-party client from Zulip's
+official apps.
 
 ## 1. Vision
 
-Zulip's model — channels divided into topics, plus direct messages — is the best
-conversation model in team chat, but every existing client presents it with dense,
-web-derived chrome. This app presents Zulip through the calmest UI Apple ships: the
-Messages app. One window, two panes, a recency-sorted list of conversations on the left, a
-single focused transcript on the right, compose at the bottom. Everything else (channel
-browsing, search, settings) stays out of the way until summoned.
+Zephyr borrows the two-pane layout from Apple Messages. The sidebar lists channels
+and direct messages by recency. The other pane shows one transcript with the
+composer at the bottom. Search, channel browsing and settings open on demand.
 
-The organizing idea (revised after using the first prototype): **the sidebar holds the
-things you'd name — channels and people — and topics are structure inside a channel.**
-An early prototype tried a unified recency-sorted inbox of topics; in practice topics are
-too ephemeral to be top-level siblings of DM threads. Channels + DMs on the left; on the
-right, a channel reads as one interleaved feed with topic headers you can click to focus.
+The first prototype put individual topics alongside direct messages in a single
+list sorted by recency. Topics came and went too quickly to serve as stable
+destinations. **Keep channels and people in the sidebar and topics inside each
+channel.** The channel feed interleaves messages from all its topics. Click a
+topic header to read just that conversation.
 
 ## 2. Goals and non-goals
 
@@ -27,11 +24,11 @@ Goals
 - Feel native: SwiftUI, system typography and materials (Liquid Glass on macOS 26+),
   system notifications with inline reply, Keychain, dock badge, full keyboard control,
   VoiceOver.
-- Feel like Messages: unified conversation list, one calm focused transcript, minimal chrome.
-- Be genuinely fast: instant launch to cached UI, 60fps scrolling of long histories,
-  native text rendering (no webviews anywhere).
+- Keep the conversation list and a single transcript visible together, as in Messages.
+- Show cached content at launch, scroll long histories at 60 fps and render text
+  natively without web views.
 - Stay correct under Zulip's real-time event system: the store is always a consistent
-  snapshot of server state (see ARCHITECTURE.md).
+  snapshot of server state (see architecture.md).
 
 Non-goals (initially)
 
@@ -102,7 +99,7 @@ Non-goals (initially)
 DM recency/snippets seed from `recent_private_conversations` + `unread_msgs` + a
 combined-feed fetch, maintained live from message events. Channel rows come straight
 from subscriptions; their unread badges aggregate per-topic unreads. Channel feeds and
-topic transcripts are anchor-fetched message lists (ARCHITECTURE.md §4).
+topic transcripts are anchor-fetched message lists (architecture.md §4).
 
 ## 5. Transcript (conversation view)
 
@@ -143,7 +140,7 @@ highlighted), unicode + custom emoji, inline images (thumbnail → Quick Look), 
 as preview cards, `<time>` as localized time chips. Math (KaTeX) shows styled TeX source in
 v1, native rendering later. Unrecognized markup renders as a visible "unsupported content"
 chip that opens the message in the web app — never silently dropped. Full dialect inventory
-in PROTOCOL.md §7; pipeline in ARCHITECTURE.md §5.
+in protocol.md §7; pipeline in architecture.md §5.
 
 ### Compose
 
@@ -183,7 +180,7 @@ in PROTOCOL.md §7; pipeline in ARCHITECTURE.md §5.
 ## 7. macOS integration
 
 - **Notifications**: local notifications generated from the event stream while the app
-  runs (Zulip has no desktop push service — see PROTOCOL.md §6). Respect per-channel and
+  runs (Zulip has no desktop push service — see protocol.md §6). Respect per-channel and
   realm notification settings from the store. Actions: inline reply, mark read. Clicking
   opens the conversation. Optional "menu bar mode" (keep syncing with window closed) later.
 - **Dock badge**: count of unread DMs + mentions by default (configurable: all unreads / none).
@@ -194,7 +191,7 @@ in PROTOCOL.md §7; pipeline in ARCHITECTURE.md §5.
 - **Accessibility**: VoiceOver labels for every row, message, and control from day one
   (messages read as "Sender, time, content, reactions"); Dynamic Type-equivalent (respect system
   text size); reduced-transparency and increased-contrast fallbacks.
-- **Multi-account**: v1 is architecturally multi-account (see ARCHITECTURE.md) but ships
+- **Multi-account**: v1 is architecturally multi-account (see architecture.md) but ships
   single-account UI; account switcher (avatar menu in toolbar, ⌘1..9) in M3.
 - **Settings (⌘,)**: General (send key, appearance), Notifications (badge policy, sounds,
   per-realm), Accounts (add/remove, realm info).

@@ -6,9 +6,9 @@
   </a>
 </p>
 
-Zephyr is a native [Zulip](https://zulip.com) client for Mac, iPad and iPhone. Zulip is a chat system where conversations are organized by topic.
+Zephyr is a native [Zulip](https://zulip.com) client for Mac, iPad and iPhone. Zulip groups messages into topics within each channel. In Zephyr, you can read the whole channel or click a topic header to follow one conversation.
 
-It needs macOS 27, iOS 27 or iPadOS 27, and a server running Zulip 9.0 or later. It also runs on visionOS 27, and a companion app for Apple TV (tvOS 27) follows one channel.
+You'll need Zulip Server 9.0 or later and macOS 27, iOS 27, iPadOS 27 or visionOS 27. The Apple TV companion app runs on tvOS 27 and shows one channel at a time.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Zephyr-macOS-dark.avif">
@@ -17,13 +17,15 @@ It needs macOS 27, iOS 27 or iPadOS 27, and a server running Zulip 9.0 or later.
 
 ## Features
 
-- **Most of Zulip:** channels and topics, reactions, polls and to-do lists, editing and moving messages, starred messages, reminders, muting and following, and channel administration. Drafts sync through your server to your other devices, and your server renders the compose preview, so it matches what others will see.
-- **Summary:** the top of the sidebar summarizes recent topics with Apple's on-device model, and marks mentions that await your reply. Devices without Apple Intelligence show message previews instead.
-- **Offline first:** Zephyr reads from a local archive of your messages. Conversations and search work without a network, and messages you send wait in an outbox until the connection returns.
-- **Several servers at once:** they all stay connected, unread counts add up across them, and each Mac or iPad window can show a different server.
-- **Native touches:** multiple windows on Mac and iPad, Quick Look for attachments, drag and drop in and out, a share extension, unread-count widgets, Shortcuts actions and, on the Mac, an optional menu bar list of unread conversations.
-- **Keyboard:** Open Quickly, arrow keys through messages and the sidebar, and keys to reply, react, star and search, on the Mac and with an iPad's hardware keyboard. If a shortcut from Zulip's web app is missing, [open an issue](https://github.com/twarge/zephyr/issues).
-- **Notifications:** direct messages and mentions, with inline reply, while Zephyr is running.
+- **Conversations** — Reply in a topic, react, vote in polls and update to-do lists. You can edit, move or star messages, set reminders, mute or follow topics and manage channels.
+- **Drafts** — Start a message on one device and finish it on another. Your Zulip server syncs drafts and renders the preview so you can see how the message will look to others.
+- **Summary** — At the top of the sidebar, Summary flags mentions awaiting your reply and uses Apple's on-device model to summarize recent topics. Devices without Apple Intelligence show message previews instead.
+- **Offline access** — Read and search archived messages offline. Zephyr queues outgoing messages in the outbox and sends them when you reconnect.
+- **Multiple servers** — Zephyr stays connected to every server and adds up their unread counts. On Mac and iPad, you can open a separate window for each server.
+- **Attachments and sharing** — Preview files with Quick Look, drag them into or out of conversations, or use the share extension.
+- **Unread messages** — Check unread counts in widgets or list unread conversations from the Mac menu bar (optional). Zephyr also supports Shortcuts actions.
+- **Keyboard navigation** — On Mac or iPad with a hardware keyboard, use Open Quickly to jump to a channel or view. Navigate the sidebar and messages with the arrow keys, then use shortcuts to reply, react, star or search. Missing a shortcut from Zulip's web app? [Open an issue](https://github.com/twarge/zephyr/issues).
+- **Notifications** — While Zephyr is running, you can reply to direct messages and mentions right from the notification.
 - **Apple TV:** pick a channel and follow it as a live feed in large type, with polls shown as tally boards.
 
 <div style="display:flex; flex-wrap:wrap; gap:1em; justify-content:center; margin:1.5em 0;">
@@ -39,7 +41,9 @@ It needs macOS 27, iOS 27 or iPadOS 27, and a server running Zulip 9.0 or later.
 
 ## Search
 
-One field filters and searches. Typing narrows the sidebar's channels and topics with each keystroke, and offers Zulip's search operators as tokens: a channel, a topic, a person, a date. Press Return to search your whole history, with matches highlighted; recent searches stay in the sidebar.
+Type in the search field to filter channels and topics in the sidebar. Choose a suggested token to narrow your search by channel, topic, person or date using Zulip's search operators.
+
+Press Return to search your full message history. Zephyr highlights matches and keeps recent searches in the sidebar.
 
 <div style="display:flex; flex-wrap:wrap; gap:1em; justify-content:center; margin:1.5em 0;">
   <picture>
@@ -53,8 +57,6 @@ One field filters and searches. Typing narrows the sidebar's channels and topics
 </div>
 
 ## iPhone
-
-The same channels, conversations and search, on iPhone.
 
 <div style="display:flex; flex-wrap:wrap; gap:1em; justify-content:center; margin:1.5em 0;">
   <picture>

@@ -1,13 +1,12 @@
-# Protocol Notes — Zulip API as this client uses it
+# Zulip API reference for Zephyr
 
-Condensed from the official docs (https://zulip.com/api/), the server OpenAPI spec, and
-zulip-flutter's source (verified 2026-08-01). This is the project's working reference;
-each area cites its doc page. Items marked ⚠ were not fully verified — re-check before
-implementing against them.
+Sources include the [Zulip API docs](https://zulip.com/api/), the server OpenAPI
+spec and zulip-flutter's source (checked 2026-08-01). Section headings cite the
+relevant API pages. Recheck items marked ⚠ before relying on them.
 
-**Server floor: Zulip Server 9.0, feature level (FL) 277** — same as zulip-flutter's
-minimum. Everything below assumes ≥277, so modern names (`channel`, `dm`, `direct`) are
-used unconditionally; features above 277 note their FL gate.
+**Minimum server version is Zulip 9.0 (feature level 277)**, matching zulip-flutter.
+Zephyr can always use `channel`, `dm` and `direct`. Features introduced later
+list the required feature level (FL).
 
 ## 1. Auth (api/fetch-api-key, api/get-server-settings)
 
@@ -174,11 +173,11 @@ used unconditionally; features above 277 note their FL gate.
 - **Avatars**: with `user_avatar_url_field_optional`, `avatar_url` may be omitted —
   fetch `GET /avatar/{user_id}` (redirects to image).
 
-## 5. Feature-level gates we actually care about (api/changelog)
+## 5. Feature levels used by Zephyr (api/changelog)
 
 | FL | Server | Feature |
 |---|---|---|
-| 277 | 9.0 | **our floor** — modern narrow/type names all predate this |
+| 277 | 9.0 | **minimum** — modern narrow/type names all predate this |
 | 300 | 9.0? | `message_ids[]` on GET /messages |
 | 334 | 10.0 | `empty_topic_name` capability; empty-string topics |
 | 392 | 11.0 | channel `topics_policy`, `realm_topics_policy` (replaces `realm_mandatory_topics`) |
@@ -193,13 +192,15 @@ used unconditionally; features above 277 note their FL gate.
 Current head was FL 513 (13.0-rc1, 2026-10-30) at last check (2026-11-03). Gate with
 `connection.featureLevel >= N`; treat `zulip_merge_base` as the real level on forks.
 
-## 6. Notifications reality-check
+## 6. Desktop notifications
 
-**There is no desktop push mechanism** — verified by absence in the OpenAPI spec. The push
-bouncer + APNs/FCM registration endpoints are mobile-app-only (and ⚠ the Cloud bouncer
-presumably only holds credentials for Zulip's own app ids). Desktop-style clients keep an
-event queue open and post local notifications from `message` events. Consequence: no
-notifications while our app isn't running; mitigations in SPEC §7 / ARCHITECTURE §10.
+Zephyr keeps an event queue open and posts local notifications for `message`
+events. It can only notify users while running. See SPEC §7 and ARCHITECTURE §10
+for mitigations.
+
+The OpenAPI spec lists no desktop push mechanism. The push bouncer and APNs/FCM
+registration endpoints serve mobile apps only. ⚠ The Cloud bouncer may hold
+credentials only for Zulip's own app IDs.
 
 ## 7. Rendered-HTML dialect (api/message-formatting)
 

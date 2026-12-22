@@ -10,7 +10,7 @@
 # (Packages/ZulipKit/Sources/ZulipDemo), with generated avatars, a clock
 # frozen at 9:41 on Tuesday 17 November 2026, no tips and no network. It
 # captures every shot below in both appearances. With --install the images
-# go into docs/screenshots/ as AVIF, where README.md (Zephyr's web page)
+# go into docs/screenshots/ as AVIF, where readme.md (Zephyr's web page)
 # shows them. Scripts/screenshots/kit.sh has the rest: the options, where
 # files go, and what the Mac shots need.
 #
@@ -32,7 +32,7 @@ IPAD="iPad Pro 13-inch (M5)"              # 2064x2752, the App Store's 13-inch s
 NOW=2026-11-17T09:41:00-05:00             # DemoRealm.referenceDate: the demo's "now"
 
 # shot name : screen (-ScreenshotView), per platform. The names are the
-# ones README.md shows; an empty name is the platform's main shot.
+# ones readme.md shows; an empty name is the platform's main shot.
 IPHONE_SHOTS=("Nav:sidebar" "Combined:combined" "Channel:topic")
 IPAD_SHOTS=("Combined:combined" "Channels:channels" "Search1:filter" "Search2:search")
 MAC_SHOTS=(":combined")

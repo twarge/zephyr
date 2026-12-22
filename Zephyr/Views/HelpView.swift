@@ -19,7 +19,7 @@ struct HelpView: View {
 
                 helpSection("Servers and Accounts", bullets: [
                     "Add accounts in Settings → Accounts. Every signed-in server stays connected — notifications and unread badges cover all of them.",
-                    "Each window shows one server. ⌘1–⌘9 (ordered as in Settings → Accounts) or the server menu in the sidebar toolbar switch the front window; other windows keep what they're showing.",
+                    "Each window shows one server. Use the server menu in the sidebar toolbar or press ⌘1–⌘9 to switch servers in the front window only. The numbers follow the order in Settings → Accounts.",
                     "Sign out of the current server from the sidebar's server menu.",
                 ])
 
@@ -29,7 +29,7 @@ struct HelpView: View {
                 ] + Self.commandClickBullets + [
                     "In a topic, the window title is a menu: click it to reach the channel's full feed or its topic list.",
                     "In a channel's feed, the current topic pins to the top; click any topic header to focus that topic.",
-                    "When other conversations link to a topic, or it links to them, its menu (right-click it in the sidebar, or its header) offers View Links… — both lists, from your local archive plus what the server finds. A link to a message opens at that message.",
+                    "Right-click a topic in the sidebar or its header in the feed and choose View Links… to see links to and from that topic. Zephyr searches both your local archive and the server. Select a message link to jump to that message.",
                     "Narrow windows tuck the sidebar away automatically; widen the window to bring it back.",
                 ])
 
@@ -39,17 +39,19 @@ struct HelpView: View {
                     "Hover a message for the react and star controls; right-click for Reply Quoting Message, Copy Message Reference, Move, Edit, and Delete — and, anywhere but the message's own topic, Go to Message in Topic (or in New Window).",
                     "Select an image and press Space for Quick Look; the arrow keys step through every image in the view.",
                     "Drag files anywhere into a conversation, or paste an image (⌘V), to upload — Send waits until uploads finish.",
-                    "In the message field, Return sends. Turn off Return sends messages in \(generalSettings) and a connected keyboard's Return makes a new line instead, with ⌘Return to send (the on-screen keyboard's Send key always sends). With one server it's your Zulip account's Enter sends setting, kept in sync; with several, it starts from the first one's.",
-                    "The chevron beside the message field opens long-form compose: a resizable editor with a rendered preview (the eye); there, Return makes a new line and ⇧Return sends.",
-                    "Editing a message uses the message field's keys: Return saves and ⇧Return makes a new line — or, with Return sends messages off, Return makes a new line and ⌘Return saves. The on-screen keyboard's Return always makes a new line.",
-                    "The topic field suggests the channel's existing topics as you type; free text starts a new topic.",
+                    "Press Return to send. To use Return for a new line on a connected keyboard, turn off Return sends messages in \(generalSettings). Then press ⌘Return to send. The on-screen Send key always sends.",
+                    "With one server, Zephyr syncs this preference with your Zulip account's Enter sends setting. With several servers, Zephyr starts with the first server's setting.",
+                    "Click the chevron beside the message field to open the resizable long-form editor. Click the eye to preview the rendered message. In this editor, Return starts a new line and ⇧Return sends.",
+                    "When editing a message, press Return to save or ⇧Return to start a new line. If Return sends messages is off, press Return for a new line and ⌘Return to save. Return on the on-screen keyboard always starts a new line.",
+                    "As you type, the topic field suggests existing topics in the channel. Enter a new name to start a topic.",
                     "Drafts save per conversation when you navigate away, and sync with the server.",
                 ])
 
                 helpSection("Offline and History", bullets: [
-                    "Messages you've seen are kept in a local archive: scroll back and search even while offline; sends queue and deliver on reconnect.",
+                    "Zephyr archives messages you've seen so you can scroll back and search offline. It queues outgoing messages and sends them when you reconnect.",
                     "\(generalSettings) controls how long the archive keeps history (starred messages are always kept). The server's history is never affected.",
-                    "Attachments you open stay on this device too, for as long as history is kept and up to the size set in \(generalSettings); past it, the least recently used go first. On a Mac they open in Preview locked: to edit one, Duplicate it.",
+                    "Zephyr keeps opened attachments for as long as it keeps message history. When the cache reaches the size limit set in \(generalSettings), Zephyr removes the least recently used files first.",
+                    "On Mac, attachments open locked in Preview. Choose Duplicate to edit a copy.",
                 ])
             }
             .padding(24)

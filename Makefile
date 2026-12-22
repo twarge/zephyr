@@ -10,7 +10,7 @@
 #   make run        build and launch the Mac app
 #   make perf       run the Mac app in the foreground with perf logging
 #   make scroll-check   drive the feed's scroll controller in a small window
-#   make screenshots  every screenshot README.md shows, light and dark, into
+#   make screenshots  every screenshot readme.md shows, light and dark, into
 #                   docs/screenshots (Scripts/screenshots.sh; the Mac shots
 #                   take the screen for a few seconds)
 #   make clean

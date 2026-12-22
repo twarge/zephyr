@@ -1,43 +1,52 @@
 # Developing Zephyr
 
-What used to be Zephyr's README: how it's built, what it is made of and the
-rules it keeps. [README.md](../README.md) is now the app's page on
+The [readme.md](../readme.md) doubles as the app page on
 [twarge.com](https://twarge.com/zephyr/).
 
 ## About
 
-**Zephyr** is a truly native Apple-platform client for [Zulip](https://zulip.com) —
-macOS first, with iOS/iPadOS and visionOS builds from the same target and a
-read-only tvOS channel monitor: a calm two-pane window in the
-spirit of Apple Messages, with the web app's sidebar concepts (channels, folders,
-topics, views) rendered natively. The name honors Zulip's ancestry in MIT's
-Zephyr messaging system — and a zephyr is a soft, fast breeze, which is the feel the app
-aims for. Zephyr is an independent project, not affiliated with the Zulip organization.
+**Zephyr** is an independent [Zulip](https://zulip.com) client named after MIT's
+Zephyr messaging system. It pairs a two-pane layout inspired by Apple Messages
+with Zulip's channels, folders, topics and views. Development started on macOS.
 
-**Status: feature-complete through M4** (minus scheduled messages, deferred
-deliberately). Everything in M2's messaging core plus: notifications with
-inline reply (DMs + mentions, while running — Zulip has no desktop push), dock badge and
-sounds — Zulip's own, louder for DMs and mentions (configurable in Settings ⌘,),
-multi-account with switching, a channel
-browser with subscribe/unsubscribe and muting, warm launch from a cached snapshot
-("stale → live"), topic moves with propagation, read receipts, and an edit-history
-viewer. Offline-first: warm launch from the cached snapshot, a per-account SQLite
-message store (GRDB) retains full history for offline transcripts, offline
-scrollback, and offline full-text search, drafts and the outbox survive
-relaunch, sends that never reached the server queue and auto-resend on
-reconnect, and reactions/read-state recorded offline replay when the network
-returns (see [ARCHITECTURE](ARCHITECTURE.md) §9). Full Zulip-style keyboard navigation on both platforms
-(hardware keyboards on iPad/iPhone included): j/k message selection, r reply,
-s/S narrowing, n/p unread navigation, +/\* reactions and stars — press ? for
-the complete map. A Recent Conversations view (t) mirrors the web app's:
+### Status through M4
+
+M4 includes the M2 messaging core. Scheduled messages are deferred.
+
+- **Accounts and channels.** Switch between accounts, browse channels, subscribe,
+  unsubscribe and mute channels.
+- **Notifications.** While running, Zephyr supports inline replies to DMs and
+  mentions. Zulip has no desktop push. Zephyr updates the Dock badge and plays
+  Zulip's sounds, louder by default for DMs and mentions. Adjust sounds in Settings (⌘,).
+- **Messages.** Topic moves support propagation. Zephyr also shows read receipts
+  and edit history.
+
+### Offline storage
+
+Zephyr opens a cached snapshot while it reconnects ("stale → live"). Each account
+has a SQLite archive (GRDB) for offline transcripts, scrollback and full-text search.
+Drafts and the outbox survive relaunch. On reconnect, Zephyr resends queued messages
+that never reached the server and replays reactions and read-state changes.
+See [ARCHITECTURE](architecture.md) §9.
+
+### Navigation and composing
+
+On Mac and with a hardware keyboard on iPad or iPhone, use j/k to select messages,
+r to reply, s/S to narrow, n/p to navigate unreads and +/\* to react and star.
+Press ? for the full keymap.
+
+A Recent Conversations view (t) mirrors the web app's:
 recency-ordered conversations with unread counts and
 include-DMs/unread/participated filters. Conversations open at the first
 unread with a NEW marker and jump-to-latest; message links (/near/) land on
 and highlight their target. Sign-in supports SSO (Google/GitHub/SAML) via
 the mobile web-auth flow, plus password and manual API key. Topics can be
 muted/followed, polls and to-do lists are interactive, GIFs animate, and a
-Format menu (⌘B/⌘I/⌘K) wraps compose selections in markdown. The Xcode target is multiplatform — the same
-scheme builds and runs on macOS 27+, iOS/iPadOS 27+ and visionOS 27+; AppKit-specific
+Format menu (⌘B/⌘I/⌘K) wraps compose selections in markdown.
+
+### Targets and signing
+
+The Zephyr scheme builds and runs on macOS 27+, iOS/iPadOS 27+ and visionOS 27+; AppKit-specific
 behavior (Quick Look, popover search, Settings scene, dock badge) is gated behind
 a small `Platform` shim. A separate `ZephyrTV` scheme builds the tvOS 27+ monitor.
 Share and widget extensions ship on macOS and iOS. Preferences that describe
@@ -64,11 +73,12 @@ syncs, prints recent messages, and streams live events until ^C.
 
 ## Why
 
-There is no native desktop Zulip client today. The official desktop app is an Electron
-wrapper around the web app, and the official next-gen mobile client (zulip-flutter) runs on
-macOS only as an unsupported dev target. This project fills that gap with a real Mac app:
-SwiftUI, system notifications, Keychain, menu-bar/dock integration, and native text
-rendering of Zulip's message content.
+The official desktop client wraps the web app in Electron. The official mobile
+client (zulip-flutter) supports macOS only as a development target. Zephyr uses
+SwiftUI for native text rendering and integrates with Keychain, system notifications,
+the menu bar and the Dock.
+
+### Summary
 
 Summary, at the top of the sidebar, summarizes recent channel topics using Apple's
 on-device model on eligible Apple Intelligence devices — on-device AI summaries can be
@@ -77,16 +87,16 @@ awaiting a response, blue dots identify unseen messages, and green checks show t
 replied or reacted. It refreshes itself: rows follow live events, edits and moves
 re-check within the second, and a failed pass retries on a backoff. Devices without the
 model show message previews. See the
-[Summary implementation notes](SUMMARY_VIEW_STUDY.md) for response rules and
+[Summary implementation notes](summary_view_study.md) for response rules and
 history limits.
 
 ## Documents
 
-- [SPEC.md](SPEC.md) — product specification: vision, the Messages-style
+- [spec.md](spec.md) — product specification: vision, the Messages-style
   information architecture, UX spec, and milestones.
-- [ARCHITECTURE.md](ARCHITECTURE.md) — technical architecture: module layout,
+- [architecture.md](architecture.md) — technical architecture: module layout,
   sync engine, content-rendering pipeline, concurrency, persistence, recovery, testing.
-- [PROTOCOL.md](PROTOCOL.md) — condensed, verified notes on the Zulip server API
+- [protocol.md](protocol.md) — notes on the Zulip server API
   as this client uses it (auth, event system, endpoints, feature-level gates, HTML dialect).
 
 ## Ground rules
@@ -107,8 +117,8 @@ history limits.
 
 ## Screenshots
 
-The screenshots in [screenshots/](screenshots/), which README.md shows, come
-from a script, in light and dark, on the iPhone, the iPad and the Mac:
+The screenshot script generates the README images in [screenshots/](screenshots/)
+for iPhone, iPad and Mac in both light and dark mode.
 
 ```bash
 make screenshots                        # Scripts/screenshots.sh --install

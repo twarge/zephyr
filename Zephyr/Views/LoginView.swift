@@ -315,7 +315,7 @@ struct LoginView: View {
 
     /// Zulip's mobile web-auth flow (SSO and web password logins): browser
     /// sheet with a one-time pad; the zulip:// callback carries the API key
-    /// XOR-encrypted with it. See docs/ARCHITECTURE.md §7.
+    /// XOR-encrypted with it. See docs/architecture.md §7.
     private func webSignIn(_ settings: ServerSettings, realm: URL, loginPath: String) {
         run {
             try await performWebSignIn(settings, realm: realm, loginPath: loginPath)

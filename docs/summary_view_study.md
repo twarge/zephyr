@@ -1,18 +1,55 @@
 # Summary view study
 
-Status: implemented September 8, 2026, and renamed from **Home** to **Summary** the same day — the study below was written under the earlier name and reads as **Summary** throughout. The design study records the rationale; the implementation notes describe the current code. The earlier visual concept uses illustrative conversations, not live account data.
+Zephyr first implemented the view as **Home** on September 8, 2026 and renamed it
+**Summary** the same day. This study uses the current name throughout.
+The original visual concept uses fictional conversations.
 
 ## Implementation notes
 
-Summary is the first row of the sidebar's Views section, with Go → Summary (⌘⌥0) and Open Quickly support. It collapses and filters with the rest of that section, unlike the standalone row the proposal below describes. Existing saved destinations are preserved. Summary rows open the existing transcript at the pending mention or first unread message, using its normal reply/react controls.
+### Navigation
 
-The section has no refresh control. Live events keep the rows themselves current; a full pass runs when Summary appears and each time its window returns to the front, then every five minutes while it stays there, and a failed pass retries after 15 seconds, doubling to that same five minutes. An edit, move or delete drops the affected rows from the verified set, which re-checks them within the second. The saved-activity notice holds until a pass succeeds instead of blinking off at the start of each attempt. The header says what the rows are worth — “On-device AI summaries can be wrong.” — and carries the availability explanation instead where the model cannot run.
+Summary is the first row in the sidebar's Views section. It collapses and filters
+with Views. The original proposal called for a separate row. Saved destinations
+still work. Open Summary with Go → Summary (⌘⌥0) or Open Quickly.
+
+Select a row to jump to the pending mention or first unread message in the
+transcript. Use the usual controls there to reply or react.
+
+### Refresh and recovery
+
+Live events update rows without a refresh button. After an edit, move or deletion,
+Zephyr removes the affected rows from the verified set and checks them again
+within a second.
+
+Zephyr runs a full check when Summary appears, when its window returns to the
+front and every five minutes while it stays in front. After a failure, Zephyr
+retries after 15 seconds and doubles the delay on each failure up to five minutes.
+The saved-activity notice stays visible until a check succeeds.
+
+The header warns “On-device AI summaries can be wrong.” If the model can't run,
+the header explains why.
+
+### Activity and generation
 
 `TopicActivityStore` maintains account-scoped activity independently of unread flags, and `TopicActivityIndex` applies red → blue → green precedence. It uses confirmed server messages/reactions, retains pending mentions across relaunch, handles moves/deletes, and prevents stale fetches or model output from restoring removed content. Updates rebuild only affected topics. Edited mentions whose reaction timing cannot be established say “Check response to edited mention.”
 
 `TopicSummaryService` uses Apple's on-device model with a fresh, structured session per generation. It queues one generation at a time across windows, shares duplicate requests, cancels abandoned work, limits input, and caches up to 100 summaries per account using source and version fingerprints. Single messages and unavailable/failed generations use labelled previews. Devices without Apple Intelligence (or with the model unavailable) keep the Summary list with message previews.
 
-Discovery is intentionally bounded: up to 1,000 recent messages, up to 1,000 mentions within the initial 30-day lookback, 50 recent messages per visible topic, a separate latest-self-reply query, and at most 60 older mention-target checks per pass. Per-topic checks run four at a time rather than one after another, and cover the rows actually on screen — a sidebar filter can surface a row from past the initial 30. Summary initially displays 30 topics with more available. Partial history is labelled; it is not a guarantee of complete historical coverage. A later message in the same topic counts as participation, not proof that it semantically answers a question. Broadcast/group mentions do not require an individual response.
+### History limits
+
+Summary shows 30 topics initially and can load more. A sidebar filter can bring
+older topics into view, so Zephyr checks visible topics four at a time.
+
+Each pass looks at up to 1,000 recent messages and up to 1,000 mentions in the
+initial 30-day window. For each visible topic, Zephyr checks 50 recent messages
+and queries the user's latest reply separately. It checks at most 60 older
+mention targets per pass.
+
+Zephyr labels partial history. A later message in the same topic shows that the
+user participated. It can't establish whether they answered the question.
+Broadcast and group mentions don't require an individual response.
+
+### Validation
 
 Validation includes package tests for status precedence, persistence, edits/moves/deletes, cross-device responses, incomplete history, cancellation, request bounds, a deletion racing a fetch, and a failed pass holding its notice until one succeeds; macOS and iOS Simulator builds; and a real on-device generation with fictional messages. The device model was available and produced a two-sentence summary in about 3.2 seconds. This smoke check is not a broad accuracy or energy benchmark.
 

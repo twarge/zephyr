@@ -5,17 +5,16 @@ Both app extensions are targets in Zephyr.xcodeproj and share the
 
 ## Share extension (ZephyrShare)
 
-Deliberately thin — it never talks to Zulip:
+The host app handles all Zulip requests. The extension passes files and text
+to it through the App Group container.
 
-1. The extension copies shared attachments into an "inbox" directory in
-   the group container (`Shared/ShareInbox.swift`), joins any shared
-   text/URLs into a manifest, shows a brief confirmation, and completes.
-   On macOS it also nudges the app awake via the `zephyr://` scheme.
-2. On activation the app's key window finds the inbox non-empty and
-   offers a destination picker (`SharePickerSheet`, backed by Open
-   Quickly's search). Picking navigates there; the compose bar seeds
-   itself — uploads start through the normal pipeline, shared text lands
-   in the draft — and the inbox entry is cleared.
+1. The extension copies attachments into the inbox (`Shared/ShareInbox.swift`)
+   and writes shared text and URLs to a manifest. It shows a brief confirmation
+   and exits. On macOS it also opens the app via `zephyr://`.
+2. When the app becomes active, its key window checks the inbox. If it finds
+   an entry, it presents `SharePickerSheet`, which uses Open Quickly's search.
+3. Once the user picks a destination, the app opens the conversation, starts
+   the usual attachment uploads, adds shared text to the draft and clears the entry.
 
 ## Unreads widget (ZephyrWidgets)
 
@@ -31,8 +30,8 @@ Deliberately thin — it never talks to Zulip:
 
 ## Provisioning notes
 
-- Each extension bundle id needed its App ID minted once via
-  `xcodebuild -allowProvisioningUpdates`; plain builds work after that.
+- Run `xcodebuild -allowProvisioningUpdates` once to create an App ID for each
+  extension bundle ID. Subsequent builds can omit the flag.
 - Communication-notification styling required enabling the capability on
   the app target once in Xcode; the entitlement lives in the committed
   entitlements files and survives regeneration.

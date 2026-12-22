@@ -8,7 +8,7 @@ import ZulipContent
 import ZulipModel
 
 /// Local notifications from the live event stream (Zulip has no desktop push
-/// service — see docs/PROTOCOL.md §6): DMs and mentions, with inline reply
+/// service — see docs/protocol.md §6): DMs and mentions, with inline reply
 /// and mark-as-read actions. Notifications only fire while Zephyr runs.
 @MainActor
 final class NotificationManager: NSObject {

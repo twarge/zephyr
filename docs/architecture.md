@@ -1,27 +1,25 @@
 # Architecture — Zephyr (for Zulip)
 
-This document defines the technical architecture. It deliberately adapts the design of
-[zulip-flutter](https://github.com/zulip/zulip-flutter) — the official next-gen client,
-whose store/event/content design is battle-tested — translated into Swift 6 idioms.
-Protocol facts it depends on are collected in [PROTOCOL.md](PROTOCOL.md).
+Zephyr adapts the store, event queue and content pipeline from
+[zulip-flutter](https://github.com/zulip/zulip-flutter) to Swift 6.
+See [protocol.md](protocol.md) for the server behavior these components rely on.
 
-## 1. Principles (inherited and adapted)
+## 1. Principles
 
-1. **Crunchy shell, soft center.** All network JSON is validated into typed models at the
-   API boundary; interior code never inspects raw JSON or handles server quirks.
-   (From zulip-mobile's
-   [crunchy-shell.md](https://github.com/zulip/zulip-mobile/blob/main/docs/architecture/crunchy-shell.md).)
-2. **The store is always a consistent snapshot of server state.** A `PerAccountStore` is
-   only ever (a) constructed from a `/register` initial snapshot, and (b) mutated by
-   applying events from that snapshot's queue, in order, by a single writer. There is no
-   third way to change it.
-3. **On any doubt, rebuild from a fresh snapshot.** Queue expired? Event application threw?
-   Discard the whole store, `/register` again, swap in a new store. Correctness comes from
-   the cheapness of rebuild, not from heroic incremental repair. (zulip-flutter does
-   exactly this, including for its own bugs — "the show must go on".)
-4. **Forward compatibility is designed in, not patched in.** Unknown event types decode to
-   `.unexpected` (logged, skipped); unknown message HTML becomes an `.unimplemented` AST
-   node that renders visibly. New server features degrade gracefully by construction.
+1. **Crunchy shell, soft center.** The API layer validates incoming JSON and converts it
+   to typed models. It handles server quirks so the rest of the app can work with Swift
+   values. See zulip-mobile's
+   [crunchy-shell.md](https://github.com/zulip/zulip-mobile/blob/main/docs/architecture/crunchy-shell.md).
+2. **Keep the store consistent with the server.** A `/register` snapshot initializes
+   each `PerAccountStore`. Only one writer can change it, by applying events in order
+   from the queue that supplied that snapshot.
+3. **Rebuild when the queue and store may have diverged.** If the queue expires or
+   applying an event throws, discard the store, call `/register` again and install a
+   fresh store. Like zulip-flutter, we pay for another snapshot to avoid guessing
+   which mutations succeeded, even when a client bug caused the failure.
+4. **Handle unknown server data explicitly.** Log and skip events that decode to
+   `.unexpected`. Preserve unknown message HTML as an `.unimplemented` AST node
+   so readers can see where content is missing.
 5. **Every layer has a fake.** The API connection, the store backend, and platform
    services are protocols with test doubles; the model layer is UI-free and fully
    unit-testable.
@@ -74,7 +72,7 @@ them portable and testable from the command line.
   mutable `zulipFeatureLevel`, a `URLSession`, and the `User-Agent`
   (`Zephyr/<version> (macOS <os>)`). One instance per logged-in account. Feature-gated
   behavior lives in route functions (`if connection.featureLevel >= N …`), keyed to the
-  floor in PROTOCOL.md §5.
+  floor in protocol.md §5.
 - **Routes** are free functions/namespaced statics taking an `ApiConnection` — mirrors
   zulip-flutter's `api/route/*`; trivially fakeable.
 - **Models** use `Codable` with *strict* decoding: required fields are non-optional and
@@ -125,7 +123,7 @@ loading ──register ok──▶ polling ──long-poll ok──▶ polling (
    └────────────── REBUILD: fresh /register → new PerAccountStore → atomic swap → dispose old
 ```
 
-- Register params: `apply_markdown: true`, the client-capabilities set in PROTOCOL.md §2,
+- Register params: `apply_markdown: true`, the client-capabilities set in protocol.md §2,
   a long `idle_queue_timeout` (desktop is a persistent poller; expiry still handled).
 - Errors surface to UI only after ~5 consecutive failures ("Connecting…" banner via
   `isRecoveringEventStream`); backoff resets on success.
@@ -197,30 +195,32 @@ tractable — zulip-flutter proves this at ~2,300 lines.
   drawing. Code blocks map Pygments token classes → semantic colors (both appearances).
   `.unimplemented` renders as a visible "unsupported content — open on web" chip; debug
   builds show the raw HTML.
-- **v1 node inventory and the HTML dialect**: PROTOCOL.md §7. Math renders as styled TeX
+- **v1 node inventory and the HTML dialect**: protocol.md §7. Math renders as styled TeX
   source in v1 (flutter's KaTeX-span renderer is a large sub-project; deferred).
 - **Media**: thumbnails load from the server's thumbnail URLs with the auth header via a
   small authenticated-image loader (URLCache-backed); full-size opens in Quick Look via
   the temporary-public-URL endpoint. Never put credentials in URLs.
 
-## 6. Transcript scrolling (the known-hard problem)
+## 6. Transcript scrolling
 
-Requirements: open at first-unread anchor; prepend older history with **zero visual jump**;
-stick-to-bottom when at newest; 60fps with thousands of rows of variable height.
+Open at the first unread message. Loading older messages above the viewport must
+keep the current message in place. At the bottom, follow incoming messages.
+Target 60 fps with thousands of variable-height rows.
 
-zulip-flutter solves this with two slivers growing in opposite directions from a center
-anchor. SwiftUI has no direct equivalent, so this is our highest-risk UI area:
+zulip-flutter grows two slivers in opposite directions from a central anchor.
+SwiftUI has no direct equivalent. The choice depends on whether SwiftUI can hold
+the scroll position as older rows load.
 
 - **Plan A (try first)**: `ScrollView` + `LazyVStack` with `scrollPosition(id:)` /
   `defaultScrollAnchor`, `onScrollGeometryChange` driving fetchOlder/fetchNewer.
   Acceptance test: prepend 100 variable-height rows with no visible offset shift, on a
   transcript of 5,000 rows.
-- **Plan B (escape hatch, decided by measurement in M1)**: `NSViewRepresentable` wrapping
-  `NSScrollView`/`NSCollectionView` where we control contentOffset compensation during
-  prepend ourselves (the two-slice model maps cleanly onto this).
+- **Plan B (if the M1 measurement fails)**: `NSViewRepresentable` wrapping
+  `NSScrollView`/`NSCollectionView` to compensate for changes in
+  `contentOffset` as rows load above the anchor. This fits the two-slice model.
 
-The `MessageListModel` is deliberately UI-agnostic (items + anchors in, scroll intents
-out) so Plans A/B swap without touching the model.
+`MessageListModel` takes items and anchors and emits scroll intents. Either view
+can use it without changing the model.
 
 Navigating back to a recent conversation is instant: the app layer parks the last few
 (model, parsed-content cache, scroll position) triples in `FeedWarmCache` (LRU, bounded).
@@ -300,7 +300,7 @@ and re-renders inside a tall post, a window replaced under the open feed.
 - **Password realms**: native fields → `POST /fetch_api_key`.
 - **SSO realms** (Google/GitHub/SAML/…): `ASWebAuthenticationSession` opening the realm
   login URL with `mobile_flow_otp=<random 64-hex OTP>`; the `zulip://login` redirect is
-  captured by the session; API key = XOR-decrypt of `otp_encrypted_api_key` (PROTOCOL.md §1).
+  captured by the session; API key = XOR-decrypt of `otp_encrypted_api_key` (protocol.md §1).
   This is the mobile flow, which (unlike the desktop app's flow) yields a real API key.
 - **Fallback**: manual API-key entry (Settings → copy key from web).
 - **Storage**: API keys in Keychain (`kSecAttrAccessibleAfterFirstUnlock`, per
@@ -410,7 +410,7 @@ and re-renders inside a tall post, a window replaced under the open feed.
   exists. Responses load the account's store on demand (`perAccountStore`), so a reply
   from Notification Center works even after the app was terminated, and run under a
   `BackgroundActivity` assertion.
-- No push when not running (protocol limitation — PROTOCOL.md §6): document clearly; the
+- No push when not running (protocol limitation — protocol.md §6): document clearly; the
   M3 menu-bar mode (app keeps polling with windows closed) is the honest mitigation. On
   iOS, backgrounding holds a finite background-task assertion (~30s of continued event
   polling) so last-moment messages still produce banners; beyond that, delivery resumes
