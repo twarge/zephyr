@@ -3,7 +3,7 @@ import ZulipModel
 
 /// A cross-channel feed for the sidebar Views (Combined feed, Mentions,
 /// Starred): messages from any conversation, with "#channel › topic" headers
-/// that jump to the focused conversation. Never auto-marks read.
+/// that jump to the focused conversation. Only Combined can auto-mark read.
 struct NarrowFeedView: View {
     let store: PerAccountStore
     let title: String
@@ -27,10 +27,6 @@ struct NarrowFeedView: View {
 
     private var isCustomNarrow: Bool {
         if case .custom = narrow { true } else { false }
-    }
-
-    private var isCombinedFeed: Bool {
-        if case .combinedFeed = narrow { true } else { false }
     }
 
     /// The sidebar badge's count, under the title.
@@ -104,7 +100,6 @@ struct NarrowFeedView: View {
                             selection = .conversation(key)
                         },
                         showsConversationJump: showsConversationJump,
-                        marksReadOnView: isCombinedFeed,
                         scrollMemory: scrollMemory,
                         linkTarget: keys.highlightMessageId)
                         // Keyed by model: see TranscriptView.

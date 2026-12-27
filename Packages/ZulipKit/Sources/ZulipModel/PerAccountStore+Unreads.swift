@@ -5,6 +5,15 @@ import os
 /// Unread and visibility policy: what counts, what the home view shows,
 /// and marking read or unread.
 extension PerAccountStore {
+    public func automaticallyMarksRead(in narrow: Narrow) -> Bool {
+        switch narrow {
+        case .topic, .dm: markReadPolicy != .never
+        case .channel, .combinedFeed: markReadPolicy == .always
+        // These are previews, not reading feeds.
+        case .mentions, .starred, .custom: false
+        }
+    }
+
     /// Marks a whole conversation read (the Messages-style behavior when a
     /// conversation is opened): optimistic local clear + server flag update;
     /// the resulting event confirms.

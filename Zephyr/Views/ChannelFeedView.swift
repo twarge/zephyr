@@ -47,9 +47,6 @@ struct ChannelFeedView: View {
                     onHeaderTap: { key in
                         selection = .conversation(key)
                     },
-                    // Only messages actually scrolled into view are marked
-                    // read — opening the channel doesn't clear its backlog.
-                    marksReadOnView: true,
                     scrollMemory: scrollMemory,
                     linkTarget: keys.highlightMessageId)
                     // Keyed by model: see TranscriptView.

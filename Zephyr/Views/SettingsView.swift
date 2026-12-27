@@ -1,5 +1,6 @@
 import SwiftUI
 import UserNotifications
+import ZulipAPI
 import ZulipModel
 
 /// System Settings states that silently defeat the preferences below:
@@ -243,6 +244,22 @@ private struct GeneralSettings: View {
         Text("5 GB").tag(5000)
     }
 
+    private var readSettings: some View {
+        ForEach(model.global.accounts, id: \.id) { account in
+            if account.isEnabled, let store = model.global.stores[account.id] {
+                Picker("Automatically mark messages as read", selection: Binding(
+                    get: { store.markReadPolicy }, set: { store.setMarkReadPolicy($0) }
+                )) {
+                    Text("Always").tag(MarkReadPolicy.always)
+                    Text("Only in conversation views").tag(MarkReadPolicy.conversationsOnly)
+                    Text("Never").tag(MarkReadPolicy.never)
+                }
+                Text("Shared with Zulip web and desktop · \(account.email) · \(account.realmURL.host() ?? "")")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
     /// With one server, the toggle is that server's Enter sends setting
     /// (written back to it); with several, the app's own preference.
     private var returnSendsBinding: Binding<Bool> {
@@ -304,6 +321,7 @@ private struct GeneralSettings: View {
             caption(soundsCaption)
             Divider()
                 .padding(.vertical, 4)
+            readSettings
             Toggle("Channels above direct messages", isOn: $channelsAboveDMs)
             Toggle("Only the selected channel shows its topics", isOn: $topicsFollowSelection)
             Toggle("Muted channels and topics in Combined", isOn: $combinedShowsMuted)
@@ -384,6 +402,7 @@ private struct GeneralSettings: View {
                 soundsCaption
             }
             Section {
+                readSettings
                 Toggle("Channels above direct messages", isOn: $channelsAboveDMs)
                 Toggle("Only the selected channel shows its topics", isOn: $topicsFollowSelection)
                 Toggle("Muted channels and topics in Combined", isOn: $combinedShowsMuted)

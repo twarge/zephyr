@@ -75,6 +75,13 @@ extension ApiConnection {
         try await request(ApiRequest(method: .get, path: "/api/v1/users/me"))
     }
 
+    public func updateSettings(markReadPolicy: MarkReadPolicy) async throws {
+        _ = try await send(
+            ApiRequest(
+                method: .patch, path: "/api/v1/settings",
+                params: [Param("web_mark_read_on_scroll_policy", String(markReadPolicy.rawValue))]))
+    }
+
     /// PATCH /settings — the user's Enter-sends setting (here since
     /// feature level 81). The server echoes a `user_settings` event to all
     /// the user's clients.

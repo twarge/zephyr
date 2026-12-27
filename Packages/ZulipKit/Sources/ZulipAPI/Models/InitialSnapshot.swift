@@ -66,12 +66,20 @@ public struct InitialSnapshot: Decodable, Sendable {
     public var realmMandatoryTopics: Bool?
 }
 
+public enum MarkReadPolicy: Int, Codable, Sendable {
+    case always = 1
+    case conversationsOnly = 2
+    case never = 3
+}
+
 /// The `user_settings` register object; only the settings the app reads
 /// are modeled.
 public struct UserSettings: Decodable, Sendable {
     /// Whether Enter sends in the web compose box: the app's Return-sends
     /// preference while this is the only server, else just its seed.
     public var enterSends: Bool?
+    // Keep unknown future values from failing the entire registration.
+    public var webMarkReadOnScrollPolicy: Int?
     /// Whether wildcard mentions (@all, @topic) notify like personal
     /// mentions; channels can override it.
     public var wildcardMentionsNotify: Bool?

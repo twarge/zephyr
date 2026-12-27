@@ -36,10 +36,14 @@ struct MessageFeedList: View {
     /// Topic/DM transcripts: messages arriving while the reader is at the
     /// bottom and present are marked read; arrivals nobody saw (away,
     /// scrolled up, read marking paused) wait until someone does.
-    var marksArrivalsRead = false
+    let conversation: ConversationKey?
+    var automaticReads: Bool {
+        !ScreenshotMode.isOn && store.automaticallyMarksRead(in: model.narrow)
+    }
+    var marksArrivalsRead: Bool { conversation != nil && automaticReads }
     /// Cross-conversation feeds: a message scrolled into view is marked
     /// read (batched).
-    var marksReadOnView = false
+    var marksReadOnView: Bool { conversation == nil && automaticReads }
     /// Warm-cache plumbing: where the viewport sits, recorded every scroll
     /// tick and read back on a warm reopen to land exactly there.
     var scrollMemory: FeedScrollMemory?
@@ -113,8 +117,7 @@ struct MessageFeedList: View {
         headerMode: HeaderMode = .hidden, useMatchHighlights: Bool = false,
         onHeaderTap: ((ConversationKey) -> Void)? = nil,
         showsConversationJump: Bool = false,
-        marksArrivalsRead: Bool = false,
-        marksReadOnView: Bool = false,
+        conversation: ConversationKey? = nil,
         scrollMemory: FeedScrollMemory? = nil,
         linkTarget: Int? = nil
     ) {
@@ -125,8 +128,7 @@ struct MessageFeedList: View {
         self.useMatchHighlights = useMatchHighlights
         self.onHeaderTap = onHeaderTap
         self.showsConversationJump = showsConversationJump
-        self.marksArrivalsRead = marksArrivalsRead && !ScreenshotMode.isOn
-        self.marksReadOnView = marksReadOnView && !ScreenshotMode.isOn
+        self.conversation = conversation
         self.scrollMemory = scrollMemory
         self.linkTarget = linkTarget
         // Where the feed opens — decided here, because the scroller must
@@ -150,7 +152,7 @@ struct MessageFeedList: View {
         // re-aims the marker once.
         var reaimId: Int?
         if case .bottom(let newestId) = restored,
-           let unreadId = model.firstUnreadId(after: marksReadOnView ? nil : newestId)
+           let unreadId = model.firstUnreadId(after: model.narrow.isCatchUpFeed ? nil : newestId)
         {
             reaimId = unreadId
             restored = nil
@@ -504,6 +506,17 @@ struct MessageFeedList: View {
                         await runAutoScrollIfRequested()
                     }
             }
+        }
+        .toolbar {
+            if !automaticReads && !ScreenshotMode.isOn && !isEmptyFeed {
+                ToolbarItem(placement: .primaryAction) { manualReadButton }
+            }
+        }
+        .onChange(of: automaticReads) { _, enabled in
+            guard !enabled else { return }
+            pendingReads.flushTask?.cancel()
+            pendingReads.ids.removeAll()
+            arrivalReads.ids.removeAll()
         }
         .environment(quickLook)
         .quickLookPreview(Bindable(quickLook).selection, in: quickLook.items)

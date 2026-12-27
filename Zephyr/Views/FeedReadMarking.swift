@@ -5,6 +5,31 @@ import ZulipModel
 /// Read marking: rows seen in cross-conversation feeds, arrivals in
 /// transcripts — both only while a reader is present.
 extension MessageFeedList {
+    @ViewBuilder
+    var manualReadButton: some View {
+        if let conversation {
+            Button("Mark Conversation as Read", systemImage: "envelope.open") {
+                store.markConversationRead(conversation)
+            }
+            .disabled(store.unreads.unreadIds[conversation]?.isEmpty != false)
+            .help("Mark Conversation as Read")
+        } else if case .channel(let id) = model.narrow {
+            Button("Mark Channel as Read", systemImage: "envelope.open") {
+                store.markChannelRead(id)
+            }
+            .disabled(store.unreads.unreadCount(inChannel: id) == 0)
+            .help("Mark Channel as Read")
+        } else {
+            Button("Mark Visible Messages as Read", systemImage: "envelope.open") {
+                let ids = scroller.rows.compactMap { id, frame in
+                    frame.maxY > 0 && frame.minY < scroller.viewportHeight ? id : nil
+                }
+                store.markMessagesRead(ids: ids)
+            }
+            .help("Mark Visible Messages as Read")
+        }
+    }
+
     /// Seen-in-view read marking, batched so a scroll doesn't spam the
     /// flags endpoint.
     func noteSeen(_ identifiers: [String]) {
@@ -31,6 +56,7 @@ extension MessageFeedList {
             guard !Task.isCancelled else { return }
             let ids = Array(pending.ids)
             pending.ids = []
+            guard marksReadOnView, !keys.readMarkingPaused else { return }
             store.markMessagesRead(ids: ids)
         }
     }

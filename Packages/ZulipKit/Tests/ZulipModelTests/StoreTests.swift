@@ -26,6 +26,29 @@ func decodeEvent(_ json: String) throws -> Event {
 
 @MainActor
 struct StoreEventTests {
+    @Test func automaticReadsFollowAccountPolicy() throws {
+        let store = try makeStore(userSettingsJSON: #"{"web_mark_read_on_scroll_policy":2}"#)
+        let topic = Narrow.topic(streamId: 10, topic: "greetings")
+        let channel = Narrow.channel(streamId: 10)
+        #expect(store.automaticallyMarksRead(in: topic))
+        #expect(store.automaticallyMarksRead(in: .dm(userIds: [2, 3])))
+        #expect(!store.automaticallyMarksRead(in: channel))
+        #expect(!store.automaticallyMarksRead(in: .combinedFeed(includesMuted: true)))
+        try store.handleEvent(decodeEvent(
+            #"{"id":1,"type":"user_settings","op":"update","property":"web_mark_read_on_scroll_policy","value":3}"#))
+        #expect(!store.automaticallyMarksRead(in: topic))
+        #expect(!store.automaticallyMarksRead(in: .dm(userIds: [2])))
+        try store.handleEvent(decodeEvent(Fixtures.messageEventJSON(eventId: 2, message: Fixtures.channelMessageJSON(id: 101))))
+        store.markMessagesRead(ids: [101])
+        #expect(store.unreads.totalCount == 0)
+        store.setMarkReadPolicy(.always)
+        #expect(store.automaticallyMarksRead(in: channel))
+        #expect(store.automaticallyMarksRead(in: .combinedFeed(includesMuted: false)))
+        #expect(!store.automaticallyMarksRead(in: .starred))
+        #expect(!store.automaticallyMarksRead(in: .mentions))
+        #expect(!store.automaticallyMarksRead(in: .custom([])))
+    }
+
     @Test func snapshotSeedsState() throws {
         let store = try makeStore()
         #expect(store.queueId == "q1")

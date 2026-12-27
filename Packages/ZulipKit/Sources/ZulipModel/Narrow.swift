@@ -19,6 +19,13 @@ public enum Narrow: Sendable, Hashable {
     /// search especially) can't be replicated client-side.
     case custom([NarrowElement])
 
+    public var isCatchUpFeed: Bool {
+        switch self {
+        case .channel, .combinedFeed: true
+        default: false
+        }
+    }
+
     public var apiElements: [NarrowElement] {
         switch self {
         case .combinedFeed(let includesMuted):

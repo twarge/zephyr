@@ -129,6 +129,14 @@ list the required feature level (FL).
   `propagate_mode` (`change_one|change_later|change_all`); `prev_content_sha256` for
   optimistic concurrency. **Delete**: `DELETE /messages/{id}`. Both are permission-gated
   by realm/channel settings from the snapshot.
+- **Automatic reads** (FL 175): `POST /register` returns
+  `user_settings.web_mark_read_on_scroll_policy`. Update via
+  [PATCH /settings](https://zulip.com/api/update-settings#parameter-web_mark_read_on_scroll_policy);
+  `user_settings` update events carry the same property and integer value.
+  Zephyr shares this web/desktop preference per account: 1 always (including
+  channel and Combined feeds), 2 only topics and DM threads, 3 never.
+  Search, Starred and Mentions stay manual. Clients enforce this preference;
+  explicit read actions still use the flags API under every policy.
 - **Flags**: `POST /messages/flags` (`messages[]`, `op: add|remove`,
   `flag: read|starred|collapsed|hide_link_previews`). Ranged: `POST /messages/flags/narrow` (FL 155) —
   narrow + anchor range; the canonical mark-as-read mechanism (the old
