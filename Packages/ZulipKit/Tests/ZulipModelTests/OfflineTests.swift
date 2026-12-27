@@ -348,6 +348,27 @@ struct OfflineTests {
         #expect(live.markReadPolicy == .always)
     }
 
+    @Test func searchReadChecksAndUpdatesTheSameFilter() async throws {
+        let (store, transport) = try makeStore(script: [
+            .json(Fixtures.getMessagesJSON([Fixtures.channelMessageJSON(id: 50)])),
+            .json(#"{"result":"success","processed_count":1,"updated_count":1,"found_oldest":true,"found_newest":true}"#)
+        ])
+        let search = Narrow.custom([NarrowElement("search", .string("orchid"))])
+        let found = try await store.hasServerUnreads(in: search)
+        #expect(found)
+        store.markFeedRead(search)
+        try await eventually("search marked") { transport.requests.count == 2 }
+        let probe = try #require(transport.requests[0].queryValue("narrow"))
+        let update = try #require(transport.requests[1].formValue("narrow"))
+        #expect(transport.requests[1].path == "/api/v1/messages/flags/narrow")
+        for filter in [probe, update] {
+            #expect(filter.contains("orchid"))
+            #expect(filter.contains("unread"))
+        }
+        store.markFeedRead(.custom([]))
+        #expect(transport.requests.count == 2)
+    }
+
     @Test func offlineReadPolicyReplays() async throws {
         let (store, transport) = try makeStore(
             script: [.networkError, .json(#"{"result": "success"}"#)])

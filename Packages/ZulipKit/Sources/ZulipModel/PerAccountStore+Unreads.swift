@@ -14,6 +14,67 @@ extension PerAccountStore {
         }
     }
 
+    /// nil means only the server knows the full matching set. Never use
+    /// the paged message list as a substitute for the feed's membership.
+    public func feedUnreadIDs(in narrow: Narrow) -> Set<Int>? {
+        guard !unreads.oldUnreadsMissing else { return nil }
+        switch narrow {
+        case .combinedFeed(let includesMuted):
+            return unreads.unreadIds.reduce(into: Set<Int>()) { ids, entry in
+                if includesMuted || isShownInHome(entry.key) {
+                    ids.formUnion(entry.value)
+                }
+            }
+        case .mentions:
+            return unreads.mentionIds
+        case .starred:
+            return unreads.unreadIds.values.reduce(into: Set<Int>()) { ids, group in
+                ids.formUnion(group.intersection(starredMessageIds))
+            }
+        case .topic(let id, let topic):
+            return unreads.unreadIds[.topic(streamId: id, topic: topic)] ?? []
+        case .dm(let ids):
+            let key = Unreads.dmKey(participantIds: ids, selfUserId: selfUserId)
+            return unreads.unreadIds[key] ?? []
+        case .channel(let id):
+            return unreads.unreadIds.reduce(into: Set<Int>()) { ids, entry in
+                if case .topic(let channel, _) = entry.key, channel == id {
+                    ids.formUnion(entry.value)
+                }
+            }
+        case .custom:
+            return nil
+        }
+    }
+
+    private func unreadFilter(_ narrow: Narrow) -> [NarrowElement]? {
+        var elements = narrow.apiElements
+        // An empty search must never turn into an account-wide mutation.
+        if case .custom = narrow, elements.isEmpty { return nil }
+        let unread = NarrowElement("is", .string("unread"))
+        if !elements.contains(unread) { elements.append(unread) }
+        return elements
+    }
+
+    public func hasServerUnreads(in narrow: Narrow) async throws -> Bool {
+        guard let filter = unreadFilter(narrow) else { return false }
+        let page = try await connection.getMessages(
+            anchor: .newest, numBefore: 1, numAfter: 0, narrow: filter)
+        return !page.messages.isEmpty
+    }
+
+    public func markFeedRead(_ narrow: Narrow) {
+        if let ids = feedUnreadIDs(in: narrow) {
+            // Preserve optimistic updates and offline replay for local scopes.
+            let sorted = ids.sorted()
+            for start in stride(from: 0, to: sorted.count, by: 1000) {
+                markMessagesRead(ids: Array(sorted[start..<min(start + 1000, sorted.count)]))
+            }
+        } else if let filter = unreadFilter(narrow) {
+            addReadFlag(narrow: filter)
+        }
+    }
+
     /// Marks a whole conversation read (the Messages-style behavior when a
     /// conversation is opened): optimistic local clear + server flag update;
     /// the resulting event confirms.

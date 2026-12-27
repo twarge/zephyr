@@ -26,6 +26,30 @@ func decodeEvent(_ json: String) throws -> Event {
 
 @MainActor
 struct StoreEventTests {
+    @Test func manualFeedReadsRespectMembershipWithoutLoadedRows() throws {
+        let store = try makeStore(unreadsJSON: #"""
+            {"count":5,"pms":[{"other_user_id":2,"unread_message_ids":[5]}],"huddles":[],
+             "streams":[{"stream_id":10,"topic":"a","unread_message_ids":[1,2]},
+                        {"stream_id":10,"topic":"b","unread_message_ids":[3,4]}],
+             "mentions":[2],"old_unreads_missing":false}
+            """#)
+        store.starredMessageIds = [1, 99]
+        store.setChannelMuted(10, muted: true)
+        #expect(store.feedUnreadIDs(in: .combinedFeed(includesMuted: false)) == [5])
+        #expect(store.feedUnreadIDs(in: .combinedFeed(includesMuted: true)) == [1,2,3,4,5])
+        #expect(store.feedUnreadIDs(in: .dm(userIds: [2])) == [5])
+        store.markFeedRead(.starred)
+        #expect(store.feedUnreadIDs(in: .starred) == [])
+        #expect(store.feedUnreadIDs(in: .topic(streamId: 10, topic: "a")) == [2])
+        store.markFeedRead(.mentions)
+        #expect(store.feedUnreadIDs(in: .mentions) == [])
+        #expect(store.feedUnreadIDs(in: .channel(streamId: 10)) == [3,4])
+        store.markFeedRead(.combinedFeed(includesMuted: false))
+        #expect(store.unreads.totalCount == 2)
+        store.markFeedRead(.channel(streamId: 10))
+        #expect(store.unreads.totalCount == 0)
+    }
+
     @Test func automaticReadsFollowAccountPolicy() throws {
         let store = try makeStore(userSettingsJSON: #"{"web_mark_read_on_scroll_policy":2}"#)
         let topic = Narrow.topic(streamId: 10, topic: "greetings")

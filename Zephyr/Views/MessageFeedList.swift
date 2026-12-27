@@ -679,10 +679,7 @@ struct MessageFeedList: View {
                 TypingIndicatorRow(store: store, narrow: model.narrow)
                     .id("feed-typing")
                 if !automaticReads && !ScreenshotMode.isOn && !model.messages.isEmpty {
-                    manualReadButton
-                        .buttonStyle(.bordered)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 8)
+                    ManualReadFooter(store: store, narrow: model.narrow)
                         .id("feed-mark-read")
                 }
                 // The sentinel at the very end of the stack — below the
