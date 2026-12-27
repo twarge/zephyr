@@ -429,6 +429,7 @@ private struct GeneralSettings: View {
 private struct AccountsSettings: View {
     @Environment(AppModel.self) private var model
     @State private var showAddAccount = false
+    @State private var accountToSignOut: Account?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -480,8 +481,11 @@ private struct AccountsSettings: View {
                         .opacity(account.isEnabled ? 1 : 0.5)
                         Spacer()
                         Button("Sign Out") {
-                            Task { await model.signOut(accountId: account.id) }
+                            accountToSignOut = account
                         }
+                        #if os(iOS)
+                        .buttonStyle(.borderless)
+                        #endif
                         .controlSize(.small)
                     }
                     .padding(.vertical, 3)
@@ -506,6 +510,17 @@ private struct AccountsSettings: View {
             }
         }
         .padding(20)
+        .alert("Sign Out?", isPresented: Binding(
+            get: { accountToSignOut != nil },
+            set: { if !$0 { accountToSignOut = nil } }
+        ), presenting: accountToSignOut) { account in
+            Button("Sign Out", role: .destructive) {
+                Task { await model.signOut(accountId: account.id) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { account in
+            Text("Sign out of \(account.email) on \(account.realmName ?? account.realmURL.host() ?? account.realmURL.absoluteString)?")
+        }
         .sheet(isPresented: $showAddAccount) {
             VStack(alignment: .trailing, spacing: 0) {
                 HStack {
