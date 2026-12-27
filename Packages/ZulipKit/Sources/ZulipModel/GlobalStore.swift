@@ -332,7 +332,7 @@ public final class GlobalStore: UpdateMachineDelegate {
         let store = PerAccountStore(
             account: account, connection: connection, snapshot: snapshot,
             offline: persistsToDisk ? OfflineStore.forAccount(accountId) : nil,
-            database: history?.database)
+            database: history?.database, cachedSnapshot: true)
         store.messageRetentionDays = messageRetentionDays
         store.isRecoveringEventStream = true
         stores[accountId] = store

@@ -15,6 +15,9 @@ extension PerAccountStore {
     /// cache hydration, when mark-unread refiles can locate their messages.
     /// (Reactions need no pass: the message cache saved them optimistically.)
     func reapplyPendingActionsLocally() {
+        for case .updateMarkReadPolicy(let policy) in pendingActions {
+            markReadPolicy = policy
+        }
         for case .updateSettings(let enterSends) in pendingActions {
             serverEnterSends = enterSends
         }
@@ -34,6 +37,12 @@ extension PerAccountStore {
                 break
             }
         }
+    }
+
+    public func setMarkReadPolicy(_ policy: MarkReadPolicy) {
+        guard policy != markReadPolicy else { return }
+        markReadPolicy = policy
+        performOrQueue(.updateMarkReadPolicy(policy))
     }
 
     /// Changes the server's Enter-sends setting, queued for replay when
@@ -105,6 +114,8 @@ extension PerAccountStore {
             try await connection.updateReaction(
                 messageId: messageId, add: add,
                 emojiName: emojiName, emojiCode: emojiCode, reactionType: reactionType)
+        case .updateMarkReadPolicy(let policy):
+            try await connection.updateSettings(markReadPolicy: policy)
         case .updateSettings(let enterSends):
             try await connection.updateSettings(enterSends: enterSends)
         }

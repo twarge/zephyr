@@ -37,6 +37,9 @@ public final class PerAccountStore {
     /// fetching it), kept live by `user_settings` events and reflecting a
     /// change still queued for replay.
     public internal(set) var serverEnterSends: Bool?
+    public internal(set) var markReadPolicy: MarkReadPolicy {
+        didSet { offline?.saveReadPolicy(markReadPolicy) }
+    }
 
     /// The server's "wildcard mentions notify like personal ones" setting
     /// (nil when the snapshot predates fetching it), kept live by
@@ -232,7 +235,8 @@ public final class PerAccountStore {
     /// opens it off the main actor to start its read).
     public init(
         account: Account, connection: ApiConnection, snapshot: InitialSnapshot,
-        offline: OfflineStore? = nil, database: MessageDatabase? = nil
+        offline: OfflineStore? = nil, database: MessageDatabase? = nil,
+        cachedSnapshot: Bool = false
     ) {
         accountId = account.id
         selfUserId = account.userId
@@ -243,6 +247,9 @@ public final class PerAccountStore {
         zulipFeatureLevel = snapshot.zulipFeatureLevel
         eventQueueLongpollTimeoutSeconds = snapshot.eventQueueLongpollTimeoutSeconds ?? 90
         serverEnterSends = snapshot.userSettings?.enterSends
+        let cachedPolicy = cachedSnapshot ? offline?.loadReadPolicy() : nil
+        markReadPolicy = cachedPolicy ?? snapshot.userSettings?.webMarkReadOnScrollPolicy
+            .flatMap(MarkReadPolicy.init(rawValue:)) ?? .always
         isAdmin = snapshot.isAdmin ?? false
         wildcardMentionsNotify = snapshot.userSettings?.wildcardMentionsNotify
         let groups = snapshot.realmUserGroups ?? []
@@ -313,6 +320,7 @@ public final class PerAccountStore {
             // registered before the queue replays) predates these actions:
             // without the reapply, unreads cleared offline resurrect.
             reapplyPendingActionsLocally()
+            if !cachedSnapshot { offline.saveReadPolicy(markReadPolicy) }
         }
         topicActivity.attach(to: self)
         channelTopics.attach(to: self)

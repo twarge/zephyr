@@ -2,6 +2,54 @@ import SwiftUI
 import ZulipAPI
 import ZulipModel
 
+/// Keep unread observation and server lookups out of the scrolling list.
+struct ManualReadFooter: View {
+    let store: PerAccountStore
+    let narrow: Narrow
+    @State private var serverHasUnreads = false
+
+    private var title: LocalizedStringKey {
+        switch narrow {
+        case .topic, .dm: "Mark Conversation as Read"
+        case .channel: "Mark Channel as Read"
+        case .combinedFeed: "Mark Combined Feed as Read"
+        case .mentions: "Mark Mentions as Read"
+        case .starred: "Mark Starred Messages as Read"
+        case .custom: "Mark Search Results as Read"
+        }
+    }
+
+    private func button(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Label(title, systemImage: "envelope.open") }
+            .buttonStyle(.bordered)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 8)
+    }
+
+    var body: some View {
+        if let ids = store.feedUnreadIDs(in: narrow) {
+            if !ids.isEmpty { button { store.markFeedRead(narrow) } }
+        } else if case .running = store.markReadSweep {
+            EmptyView()
+        } else {
+            // Search can match messages outside the loaded window. Recheck
+            // when unread counts change and after a server sweep completes.
+            Color.clear.frame(height: 0)
+                .task(id: store.unreads.totalCount) {
+                    serverHasUnreads = false
+                    let found = try? await store.hasServerUnreads(in: narrow)
+                    if !Task.isCancelled { serverHasUnreads = found == true }
+                }
+            if serverHasUnreads {
+                button {
+                    serverHasUnreads = false
+                    store.markFeedRead(narrow)
+                }
+            }
+        }
+    }
+}
+
 /// Read marking: rows seen in cross-conversation feeds, arrivals in
 /// transcripts — both only while a reader is present.
 extension MessageFeedList {
@@ -31,6 +79,7 @@ extension MessageFeedList {
             guard !Task.isCancelled else { return }
             let ids = Array(pending.ids)
             pending.ids = []
+            guard marksReadOnView, !keys.readMarkingPaused else { return }
             store.markMessagesRead(ids: ids)
         }
     }

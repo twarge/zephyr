@@ -50,6 +50,16 @@ public struct OfflineStore: Sendable {
         try? data.write(to: url(name), options: .atomic)
     }
 
+    // A settings event can supersede the cached register snapshot before
+    // the next launch. Never use this copy over a live registration.
+    func loadReadPolicy() -> MarkReadPolicy? {
+        load(MarkReadPolicy.self, from: "read-policy.json")
+    }
+
+    func saveReadPolicy(_ policy: MarkReadPolicy) {
+        save(policy, to: "read-policy.json")
+    }
+
     // MARK: Messages
 
     /// How many messages per conversation restore into memory at launch.
@@ -152,6 +162,7 @@ public enum PendingAction: Codable, Sendable, Equatable {
     case reaction(
         messageId: Int, add: Bool, emojiName: String, emojiCode: String, reactionType: String)
     case updateSettings(enterSends: Bool)
+    case updateMarkReadPolicy(MarkReadPolicy)
 }
 
 /// Whether an error means the request never reached the server (no route, no

@@ -378,6 +378,10 @@ extension PerAccountStore {
                 eventId: event.id, content: e.content, renderedContent: e.renderedContent)
 
         case .userSettingsUpdate(let e):
+            if e.property == "web_mark_read_on_scroll_policy",
+               let value = e.intValue, let policy = MarkReadPolicy(rawValue: value) {
+                markReadPolicy = policy
+            }
             if e.property == "enter_sends", let enterSends = e.boolValue {
                 serverEnterSends = enterSends
             }

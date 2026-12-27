@@ -319,10 +319,11 @@ private struct ChannelFolderReorderEnvelope: Decodable {
 }
 
 /// `user_settings/update`: `value` is a bool, integer or string by setting;
-/// only the bool ones are read.
+/// only the bool and integer ones are read.
 public struct UserSettingsUpdateEvent: Decodable, Sendable {
     public var property: String
     public var boolValue: Bool?
+    public var intValue: Int?
 
     enum CodingKeys: String, CodingKey {
         case property, value
@@ -332,6 +333,7 @@ public struct UserSettingsUpdateEvent: Decodable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         property = try container.decode(String.self, forKey: .property)
         boolValue = try? container.decode(Bool.self, forKey: .value)
+        intValue = try? container.decode(Int.self, forKey: .value)
     }
 }
 

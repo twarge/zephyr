@@ -90,7 +90,7 @@ struct TranscriptView: View {
                 // scroll view.
                 MessageFeedList(
                     store: store, model: model, cache: cache,
-                    marksArrivalsRead: true,
+                    conversation: conversation,
                     scrollMemory: scrollMemory,
                     linkTarget: keys.highlightMessageId)
                     .id(model.id)
@@ -150,6 +150,8 @@ struct TranscriptView: View {
                 MessageListModel(store: store, narrow: narrow, anchorMessageId: anchor)
             },
             install: { model = $0 })
-        store.markConversationRead(conversation)
+        if !Task.isCancelled, !ScreenshotMode.isOn, store.automaticallyMarksRead(in: narrow) {
+            store.markConversationRead(conversation)
+        }
     }
 }

@@ -14,7 +14,8 @@ struct OfflineTests {
 
     private func makeStore(
         script: [FakeResponse], offline: OfflineStore? = nil,
-        unreadMsgs: String = Fixtures.emptyUnreadsJSON, userSettings: String? = nil
+        unreadMsgs: String = Fixtures.emptyUnreadsJSON, userSettings: String? = nil,
+        cachedSnapshot: Bool = false
     ) throws -> (PerAccountStore, FakeTransport) {
         let transport = FakeTransport(script: script, defaultResponse: .hang)
         let account = Account(
@@ -27,7 +28,8 @@ struct OfflineTests {
             realmURL: account.realmURL, email: account.email, apiKey: "key", transport: transport)
         return (
             PerAccountStore(
-                account: account, connection: connection, snapshot: snapshot, offline: offline),
+                account: account, connection: connection, snapshot: snapshot, offline: offline,
+                cachedSnapshot: cachedSnapshot),
             transport)
     }
 
@@ -332,6 +334,54 @@ struct OfflineTests {
         #expect(store.starredMessageIds.contains(42))
     }
 
+    @Test func readPolicyEventSupersedesOnlyCachedRegistration() throws {
+        let offline = tempOfflineStore()
+        defer { try? FileManager.default.removeItem(at: offline.directory) }
+        let settings = #"{"web_mark_read_on_scroll_policy":1}"#
+        let (store, _) = try makeStore(script: [], offline: offline, userSettings: settings)
+        try store.handleEvent(decodeEvent(
+            #"{"id":1,"type":"user_settings","op":"update","property":"web_mark_read_on_scroll_policy","value":3}"#))
+        let (warm, _) = try makeStore(
+            script: [], offline: offline, userSettings: settings, cachedSnapshot: true)
+        #expect(warm.markReadPolicy == .never)
+        let (live, _) = try makeStore(script: [], offline: offline, userSettings: settings)
+        #expect(live.markReadPolicy == .always)
+    }
+
+    @Test func searchReadChecksAndUpdatesTheSameFilter() async throws {
+        let (store, transport) = try makeStore(script: [
+            .json(Fixtures.getMessagesJSON([Fixtures.channelMessageJSON(id: 50)])),
+            .json(#"{"result":"success","processed_count":1,"updated_count":1,"found_oldest":true,"found_newest":true}"#)
+        ])
+        let search = Narrow.custom([NarrowElement("search", .string("orchid"))])
+        let found = try await store.hasServerUnreads(in: search)
+        #expect(found)
+        store.markFeedRead(search)
+        try await eventually("search marked") { transport.requests.count == 2 }
+        let probe = try #require(transport.requests[0].queryValue("narrow"))
+        let update = try #require(transport.requests[1].formValue("narrow"))
+        #expect(transport.requests[1].path == "/api/v1/messages/flags/narrow")
+        for filter in [probe, update] {
+            #expect(filter.contains("orchid"))
+            #expect(filter.contains("unread"))
+        }
+        store.markFeedRead(.custom([]))
+        #expect(transport.requests.count == 2)
+    }
+
+    @Test func offlineReadPolicyReplays() async throws {
+        let (store, transport) = try makeStore(
+            script: [.networkError, .json(#"{"result": "success"}"#)])
+        store.setMarkReadPolicy(.never)
+        #expect(store.markReadPolicy == .never)
+        try await eventually("policy queued") {
+            store.pendingActions == [.updateMarkReadPolicy(.never)]
+        }
+        store.flushPending()
+        try await eventually("policy replayed") { store.pendingActions.isEmpty }
+        #expect(transport.requests.last?.formValue("web_mark_read_on_scroll_policy") == "3")
+    }
+
     @Test func offlineEnterSendsIsOptimisticAndReplays() async throws {
         let (store, transport) = try makeStore(
             script: [.networkError, .json(#"{"result": "success"}"#)],
@@ -352,10 +402,11 @@ struct OfflineTests {
     @Test func restoredSettingsChangeOverridesSnapshot() throws {
         let offline = tempOfflineStore()
         defer { try? FileManager.default.removeItem(at: offline.directory) }
-        offline.savePendingActions([.updateSettings(enterSends: false)])
+        offline.savePendingActions([.updateSettings(enterSends: false), .updateMarkReadPolicy(.never)])
         let (store, _) = try makeStore(
             script: [], offline: offline, userSettings: #"{"enter_sends": true}"#)
         #expect(store.serverEnterSends == false)
+        #expect(store.markReadPolicy == .never)
     }
 
     @Test func restoredMarkUnreadRefilesAfterCacheRestore() async throws {
