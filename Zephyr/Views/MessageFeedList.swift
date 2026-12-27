@@ -507,11 +507,6 @@ struct MessageFeedList: View {
                     }
             }
         }
-        .toolbar {
-            if !automaticReads && !ScreenshotMode.isOn && !isEmptyFeed {
-                ToolbarItem(placement: .primaryAction) { manualReadButton }
-            }
-        }
         .onChange(of: automaticReads) { _, enabled in
             guard !enabled else { return }
             pendingReads.flushTask?.cancel()
@@ -683,8 +678,15 @@ struct MessageFeedList: View {
                 // Its own view: typing changes re-render just this row.
                 TypingIndicatorRow(store: store, narrow: model.narrow)
                     .id("feed-typing")
+                if !automaticReads && !ScreenshotMode.isOn && !model.messages.isEmpty {
+                    manualReadButton
+                        .buttonStyle(.bordered)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 8)
+                        .id("feed-mark-read")
+                }
                 // The sentinel at the very end of the stack — below the
-                // last message, outbox rows and typing indicator — so "the
+                // last message and all footer controls — so "the
                 // end" really is the end. Doubles as the feed's bottom
                 // breathing room (in place of stack padding, which the
                 // scroll anchor couldn't reach).
